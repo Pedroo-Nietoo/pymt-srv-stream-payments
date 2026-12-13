@@ -11,9 +11,9 @@
 	<groupId>com.pedroonietoo</groupId>
 	<artifactId>pymt-srv-stream-payments</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
+	<name>pymt-srv-stream-payments</name>
+	<description>Event-driven payment intent service with transactional outbox, Kafka and idempotent result consumption.</description>
+	<url>https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments</url>
 	<licenses>
 		<license/>
 	</licenses>

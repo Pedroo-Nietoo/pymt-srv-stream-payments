@@ -2,11 +2,14 @@ package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.pe
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pedroonietoo.pymt_srv_stream_payments.application.events.EventEnvelope;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -27,22 +30,28 @@ class OutboxPersistenceAdapterTest {
     private OutboxPersistenceAdapter adapter;
 
     @Test
-    void shouldSaveEventSuccessfully() throws Exception {
-        Object payload = new Object();
-        when(objectMapper.writeValueAsString(payload)).thenReturn("{\"key\":\"value\"}");
+    void shouldStoreEnvelopeIdAndVersionedPayload() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        EventEnvelope<String> event = EventEnvelope.v1(
+                eventId, "PAYMENT_INITIATED", "PAYMENT", "payment-1", "payload"
+        );
+        when(objectMapper.writeValueAsString(event)).thenReturn("{\"eventId\":\"" + eventId + "\"}");
 
-        adapter.saveEvent("Payment", "id-123", "CREATED", payload);
+        adapter.saveEvent(event);
 
-        verify(outboxRepository).save(any(OutboxEventJpaEntity.class));
+        var savedEvent = org.mockito.ArgumentCaptor.forClass(OutboxEventJpaEntity.class);
+        verify(outboxRepository).save(savedEvent.capture());
+        assertEquals(eventId, savedEvent.getValue().getId());
+        assertEquals("PAYMENT_INITIATED", savedEvent.getValue().getEventType());
+        assertEquals("{\"eventId\":\"" + eventId + "\"}", savedEvent.getValue().getPayload());
     }
 
     @Test
     void shouldThrowExceptionWhenSerializationFails() throws Exception {
-        Object payload = new Object();
-        when(objectMapper.writeValueAsString(payload)).thenThrow(org.mockito.Mockito.mock(JsonProcessingException.class));
-        IllegalStateException exception = assertThrows(IllegalStateException.class, () ->
-                adapter.saveEvent("Payment", "id-123", "CREATED", payload)
-        );
+        EventEnvelope<String> event = EventEnvelope.v1("PAYMENT_INITIATED", "PAYMENT", "payment-1", "payload");
+        when(objectMapper.writeValueAsString(event)).thenThrow(org.mockito.Mockito.mock(JsonProcessingException.class));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> adapter.saveEvent(event));
 
         assertEquals("Failed to serialize outbox event payload", exception.getMessage());
     }

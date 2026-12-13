@@ -30,8 +30,8 @@ class GetPaymentServiceTest {
     void shouldReturnPaymentWhenExists() {
         UUID id = UUID.randomUUID();
         Payment payment = mock(Payment.class);
-        when(paymentRepositoryPort.findById(id)).thenReturn(Optional.of(payment));
-        Payment result = getPaymentService.execute(id);
+        when(paymentRepositoryPort.findByIdAndCustomerId(id, "cust-1")).thenReturn(Optional.of(payment));
+        Payment result = getPaymentService.execute(id, "cust-1");
 
         assertEquals(payment, result);
     }
@@ -39,8 +39,8 @@ class GetPaymentServiceTest {
     @Test
     void shouldThrowExceptionWhenPaymentNotFound() {
         UUID id = UUID.randomUUID();
-        when(paymentRepositoryPort.findById(id)).thenReturn(Optional.empty());
+        when(paymentRepositoryPort.findByIdAndCustomerId(id, "cust-1")).thenReturn(Optional.empty());
 
-        assertThrows(PaymentNotFoundException.class, () -> getPaymentService.execute(id));
+        assertThrows(PaymentNotFoundException.class, () -> getPaymentService.execute(id, "cust-1"));
     }
 }

@@ -18,7 +18,8 @@ public final class PaymentMapper {
                 domain.getStatus(),
                 domain.getFailureReason(),
                 domain.getCreatedAt(),
-                domain.getUpdatedAt()
+                domain.getUpdatedAt(),
+                domain.getVersion()
         );
     }
 
@@ -32,7 +33,8 @@ public final class PaymentMapper {
                 entity.getStatus(),
                 entity.getFailureReason(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt()
+                entity.getUpdatedAt(),
+                entity.getVersion()
         );
     }
 }

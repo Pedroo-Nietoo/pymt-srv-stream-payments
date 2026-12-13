@@ -27,10 +27,8 @@ class MoneyTest {
     }
 
     @Test
-    void shouldAllowZeroAmount() {
-        Money money = Money.of(BigDecimal.ZERO, "USD");
-
-        assertEquals(new BigDecimal("0.00"), money.amount());
+    void shouldRejectZeroAmount() {
+        assertThrows(IllegalArgumentException.class, () -> Money.of(BigDecimal.ZERO, "USD"));
     }
 
     @Test

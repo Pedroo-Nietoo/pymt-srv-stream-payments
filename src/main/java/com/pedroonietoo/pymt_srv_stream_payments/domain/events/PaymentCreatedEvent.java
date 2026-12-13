@@ -19,11 +19,15 @@ public record PaymentCreatedEvent(
         PaymentStatus status,
         Instant occurredAt
 ) {
-    public static final String EVENT_TYPE = "PAYMENT_CREATED";
+    public static final String EVENT_TYPE = "PAYMENT_INITIATED";
 
     public static PaymentCreatedEvent from(Payment payment) {
+        return from(payment, UUID.randomUUID());
+    }
+
+    public static PaymentCreatedEvent from(Payment payment, UUID eventId) {
         return new PaymentCreatedEvent(
-                UUID.randomUUID(),
+                eventId,
                 payment.getId(),
                 payment.getCustomerId(),
                 payment.getIdempotencyKey(),

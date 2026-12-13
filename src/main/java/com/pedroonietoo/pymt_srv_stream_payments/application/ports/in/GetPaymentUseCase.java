@@ -6,5 +6,5 @@ import java.util.UUID;
 
 public interface GetPaymentUseCase {
 
-    Payment execute(UUID paymentId);
+    Payment execute(UUID paymentId, String customerId);
 }

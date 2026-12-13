@@ -8,6 +8,6 @@ class OutboxStatusTest {
     @Test
     void shouldCoverEnumMethods() {
         assertEquals(OutboxStatus.PENDING, OutboxStatus.valueOf("PENDING"));
-        assertEquals(3, OutboxStatus.values().length);
+        assertEquals(4, OutboxStatus.values().length);
     }
 }

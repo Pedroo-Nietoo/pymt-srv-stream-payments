@@ -6,6 +6,9 @@ import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web.dto.PaymentResponse;
 import org.springframework.http.ResponseEntity;
 
 import java.util.UUID;
@@ -13,14 +16,16 @@ import java.util.UUID;
 @Tag(name = "Payments")
 public interface CancelPaymentDoc {
 
-    @Operation(summary = "Cancelar intenção de pagamento", description = "Cancela um pagamento que ainda está com status PENDING.")
+    @Operation(summary = "Solicitar cancelamento", description = "Registra uma solicitação assíncrona de cancelamento.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Pagamento cancelado com sucesso"),
+            @ApiResponse(responseCode = "202", description = "Solicitação de cancelamento aceita"),
             @ApiResponse(responseCode = "404", description = "Pagamento não encontrado"),
             @ApiResponse(responseCode = "422", description = "Transição de status inválida (Ex: Pagamento não está PENDING)")
     })
-    ResponseEntity<Void> cancel(
+    ResponseEntity<PaymentResponse> cancel(
             @Parameter(in = ParameterIn.PATH, name = "id", required = true, description = "ID (UUID) do pagamento")
-            UUID id
+            UUID id,
+            @Parameter(in = ParameterIn.HEADER, name = "X-Customer-Id", required = true)
+            @NotBlank @Size(max = 100) String customerId
     );
 }

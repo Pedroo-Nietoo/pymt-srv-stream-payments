@@ -3,65 +3,75 @@ package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.me
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.OutboxEventJpaEntity;
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.OutboxStatus;
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.SpringDataOutboxRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Component
+@ConditionalOnProperty(name = "app.outbox.enabled", havingValue = "true", matchIfMissing = true)
 public class OutboxRelayScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxRelayScheduler.class);
 
+    private final OutboxClaimService outboxClaimService;
     private final SpringDataOutboxRepository outboxRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
-
     private final String topicPrefix;
-    private final int batchSize;
     private final int maxAttempts;
     private final long kafkaTimeoutSeconds;
+    private final Counter publishedEvents;
+    private final Counter failedAttempts;
 
     public OutboxRelayScheduler(
+            OutboxClaimService outboxClaimService,
             SpringDataOutboxRepository outboxRepository,
             KafkaTemplate<String, String> kafkaTemplate,
+            MeterRegistry meterRegistry,
             @Value("${app.kafka.topic-prefix:pymt-srv}") String topicPrefix,
-            @Value("${app.outbox.batch-size:50}") int batchSize,
             @Value("${app.outbox.max-attempts:3}") int maxAttempts,
             @Value("${app.outbox.kafka-timeout-seconds:5}") long kafkaTimeoutSeconds
     ) {
+        this.outboxClaimService = outboxClaimService;
         this.outboxRepository = outboxRepository;
         this.kafkaTemplate = kafkaTemplate;
         this.topicPrefix = topicPrefix;
-        this.batchSize = batchSize;
         this.maxAttempts = maxAttempts;
         this.kafkaTimeoutSeconds = kafkaTimeoutSeconds;
+        this.publishedEvents = Counter.builder("payments.outbox.published").register(meterRegistry);
+        this.failedAttempts = Counter.builder("payments.outbox.failed.attempts").register(meterRegistry);
+        Gauge.builder("payments.outbox.pending", outboxRepository, repository ->
+                        repository.countByStatus(OutboxStatus.PENDING))
+                .register(meterRegistry);
+        Gauge.builder("payments.outbox.failed", outboxRepository, repository ->
+                        repository.countByStatus(OutboxStatus.FAILED))
+                .register(meterRegistry);
+        Gauge.builder("payments.outbox.oldest.pending.age", outboxRepository, repository ->
+                        repository.findFirstByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING)
+                                .map(event -> Math.max(0, java.time.Duration.between(
+                                        event.getCreatedAt(), java.time.Instant.now()).toSeconds()))
+                                .orElse(0L))
+                .register(meterRegistry);
     }
 
     @Scheduled(fixedDelayString = "${app.outbox.polling-interval-ms:1000}")
     public void processPendingEvents() {
-        List<OutboxEventJpaEntity> pendingEvents = outboxRepository
-                .findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
-                        OutboxStatus.PENDING,
-                        Instant.now(),
-                        PageRequest.of(0, batchSize)
-                );
-
-        if (pendingEvents.isEmpty()) {
+        List<OutboxEventJpaEntity> claimedEvents = outboxClaimService.claimAvailable();
+        if (claimedEvents.isEmpty()) {
             return;
         }
 
-        log.debug("Found {} pending outbox event(s) to publish", pendingEvents.size());
-
-        for (OutboxEventJpaEntity event : pendingEvents) {
-            publishSingleEvent(event);
-        }
+        log.debug("Claimed {} outbox event(s) to publish", claimedEvents.size());
+        claimedEvents.forEach(this::publishSingleEvent);
     }
 
     private void publishSingleEvent(OutboxEventJpaEntity event) {
@@ -73,16 +83,17 @@ public class OutboxRelayScheduler {
 
             event.markAsProcessed();
             outboxRepository.save(event);
+            publishedEvents.increment();
 
-            log.info("Outbox event published successfully: id={}, topic={}, key={}, type={}",
+            log.info("Outbox event published: id={}, topic={}, key={}, type={}",
                     event.getId(), topic, event.getAggregateId(), event.getEventType());
-
-        } catch (Exception ex) {
-            event.registerFailedAttempt(maxAttempts);
+        } catch (Exception exception) {
+            event.registerFailedAttempt(maxAttempts, exception.toString());
             outboxRepository.save(event);
+            failedAttempts.increment();
 
-            log.error("Failed to publish outbox event: id={}, attempt={}/{}, status={}, error={}",
-                    event.getId(), event.getAttempts(), maxAttempts, event.getStatus(), ex.getMessage());
+            log.error("Outbox publish failed: id={}, attempt={}/{}, status={}",
+                    event.getId(), event.getAttempts(), maxAttempts, event.getStatus(), exception);
         }
     }
 

@@ -48,6 +48,15 @@ public class OutboxEventJpaEntity {
     @Column(name = "next_attempt_at", nullable = false)
     private Instant nextAttemptAt;
 
+    @Column(name = "claim_expires_at")
+    private Instant claimExpiresAt;
+
+    @Column(name = "last_error", columnDefinition = "text")
+    private String lastError;
+
+    @Column(name = "redrive_count", nullable = false)
+    private int redriveCount;
+
     protected OutboxEventJpaEntity() {
     }
 
@@ -72,16 +81,40 @@ public class OutboxEventJpaEntity {
     public void markAsProcessed() {
         this.status = OutboxStatus.PROCESSED;
         this.processedAt = Instant.now();
+        this.claimExpiresAt = null;
+    }
+
+    public void claimUntil(Instant expiresAt) {
+        this.status = OutboxStatus.PROCESSING;
+        this.claimExpiresAt = expiresAt;
     }
 
     public void registerFailedAttempt(int maxAttempts) {
+        registerFailedAttempt(maxAttempts, null);
+    }
+
+    public void registerFailedAttempt(int maxAttempts, String error) {
         this.attempts++;
+        this.claimExpiresAt = null;
+        this.lastError = error;
         if (this.attempts >= maxAttempts) {
             this.status = OutboxStatus.FAILED;
         } else {
+            this.status = OutboxStatus.PENDING;
             long backoffSeconds = (long) Math.pow(2, this.attempts);
             this.nextAttemptAt = Instant.now().plusSeconds(backoffSeconds);
         }
+    }
+
+    public void redrive() {
+        if (this.status != OutboxStatus.FAILED) {
+            throw new IllegalStateException("Only failed outbox events can be redriven");
+        }
+        this.status = OutboxStatus.PENDING;
+        this.attempts = 0;
+        this.nextAttemptAt = Instant.now();
+        this.claimExpiresAt = null;
+        this.redriveCount++;
     }
 
     public UUID getId() { return id; }
@@ -94,4 +127,7 @@ public class OutboxEventJpaEntity {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getProcessedAt() { return processedAt; }
     public Instant getNextAttemptAt() { return nextAttemptAt; }
+    public Instant getClaimExpiresAt() { return claimExpiresAt; }
+    public String getLastError() { return lastError; }
+    public int getRedriveCount() { return redriveCount; }
 }

@@ -29,24 +29,6 @@ jobs:
   quality:
     name: Quality and Build
     runs-on: ubuntu-latest
-    env:
-      SPRING_DATASOURCE_URL: ${{ vars.CI_DATABASE_URL || 'jdbc:postgresql://localhost:5432/pymt_srv_test' }}
-      SPRING_DATASOURCE_USERNAME: ${{ vars.CI_POSTGRES_USER || 'postgres' }}
-      SPRING_DATASOURCE_PASSWORD: ${{ vars.CI_POSTGRES_PASSWORD || 'pymt_srv_test' }}
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: ${{ vars.CI_POSTGRES_USER || 'postgres' }}
-          POSTGRES_PASSWORD: ${{ vars.CI_POSTGRES_PASSWORD || 'pymt_srv_test' }}
-          POSTGRES_DB: ${{ vars.CI_POSTGRES_DB || 'pymt_srv_test' }}
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

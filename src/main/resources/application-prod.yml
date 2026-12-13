@@ -18,8 +18,9 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BROKERS}
     consumer:
-      group-id: payment-stream-group-prod
+      group-id: payment-state-projection-prod
       auto-offset-reset: earliest
+      enable-auto-commit: false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     producer:
@@ -27,6 +28,11 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         max.block.ms: 5000
+        enable.idempotence: true
+        acks: all
+        retries: 10
+    listener:
+      ack-mode: record
 
 management:
   server:
@@ -38,6 +44,13 @@ management:
   endpoint:
     health:
       show-details: never
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
 
 logging:
   level:
@@ -53,16 +66,24 @@ springdoc:
 app:
   kafka:
     topic-prefix: "pymt-srv"
+    topics:
+      payment-results: ${PAYMENT_RESULT_TOPIC:pymt-srv.payment-result-events}
+    consumer:
+      max-attempts: 4
   outbox:
     polling-interval-ms: 2000
-    batch-size: 200
+    batch-size: 10
     max-attempts: 5
     kafka-timeout-seconds: 5
+    claim-lease-seconds: 90
+    redrive:
+      enabled: ${OUTBOX_REDRIVE_ENABLED:false}
+      token: ${OUTBOX_REDRIVE_TOKEN:}
 
 resilience4j:
   ratelimiter:
     instances:
       payment-api:
-        limitForPeriod: 10
-        limitRefreshPeriod: 1s
+        limitForPeriod: ${PAYMENT_API_RATE_LIMIT:10}
+        limitRefreshPeriod: ${PAYMENT_API_RATE_REFRESH:1s}
         timeoutDuration: 0

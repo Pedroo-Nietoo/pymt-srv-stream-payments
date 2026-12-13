@@ -19,7 +19,7 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
     @Override
     public Payment save(Payment payment) {
         PaymentJpaEntity entity = PaymentMapper.toJpaEntity(payment);
-        PaymentJpaEntity savedEntity = springDataPaymentRepository.save(entity);
+        PaymentJpaEntity savedEntity = springDataPaymentRepository.saveAndFlush(entity);
         return PaymentMapper.toDomain(savedEntity);
     }
 
@@ -30,8 +30,14 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
     }
 
     @Override
-    public Optional<Payment> findByIdempotencyKey(String idempotencyKey) {
-        return springDataPaymentRepository.findByIdempotencyKey(idempotencyKey)
+    public Optional<Payment> findByIdAndCustomerId(UUID id, String customerId) {
+        return springDataPaymentRepository.findByIdAndCustomerId(id, customerId)
+                .map(PaymentMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Payment> findByCustomerIdAndIdempotencyKey(String customerId, String idempotencyKey) {
+        return springDataPaymentRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)
                 .map(PaymentMapper::toDomain);
     }
 }

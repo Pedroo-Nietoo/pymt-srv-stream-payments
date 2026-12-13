@@ -9,5 +9,7 @@ import java.util.UUID;
 @Repository
 public interface SpringDataPaymentRepository extends JpaRepository<PaymentJpaEntity, UUID> {
 
-    Optional<PaymentJpaEntity> findByIdempotencyKey(String idempotencyKey);
+    Optional<PaymentJpaEntity> findByCustomerIdAndIdempotencyKey(String customerId, String idempotencyKey);
+
+    Optional<PaymentJpaEntity> findByIdAndCustomerId(UUID id, String customerId);
 }

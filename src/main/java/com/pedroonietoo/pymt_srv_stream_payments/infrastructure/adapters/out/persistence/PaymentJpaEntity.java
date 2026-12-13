@@ -8,13 +8,17 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "payments")
+@Table(name = "payments", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_payments_customer_idempotency_key", columnNames = {"customer_id", "idempotency_key"})
+})
 public class PaymentJpaEntity {
 
     @Id
@@ -23,7 +27,7 @@ public class PaymentJpaEntity {
     @Column(name = "customer_id", nullable = false, length = 100)
     private String customerId;
 
-    @Column(name = "idempotency_key", nullable = false, unique = true, length = 150)
+    @Column(name = "idempotency_key", nullable = false, length = 150)
     private String idempotencyKey;
 
     @Column(name = "amount", nullable = false, precision = 19, scale = 2)
@@ -49,6 +53,10 @@ public class PaymentJpaEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     protected PaymentJpaEntity() {
     }
 
@@ -62,6 +70,21 @@ public class PaymentJpaEntity {
                             String failureReason,
                             Instant createdAt,
                             Instant updatedAt) {
+        this(id, customerId, idempotencyKey, amount, currency, method, status,
+                failureReason, createdAt, updatedAt, null);
+    }
+
+    public PaymentJpaEntity(UUID id,
+                            String customerId,
+                            String idempotencyKey,
+                            BigDecimal amount,
+                            String currency,
+                            PaymentMethod method,
+                            PaymentStatus status,
+                            String failureReason,
+                            Instant createdAt,
+                            Instant updatedAt,
+                            Long version) {
         this.id = id;
         this.customerId = customerId;
         this.idempotencyKey = idempotencyKey;
@@ -72,6 +95,7 @@ public class PaymentJpaEntity {
         this.failureReason = failureReason;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.version = version;
     }
 
     public UUID getId() { return id; }
@@ -84,4 +108,5 @@ public class PaymentJpaEntity {
     public String getFailureReason() { return failureReason; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public Long getVersion() { return version; }
 }

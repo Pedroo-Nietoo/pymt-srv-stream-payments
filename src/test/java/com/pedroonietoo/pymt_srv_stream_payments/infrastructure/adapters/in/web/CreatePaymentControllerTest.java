@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,7 +48,7 @@ class CreatePaymentControllerTest {
     }
 
     @Test
-    void shouldReturn201WhenPaymentIsCreatedSuccessfully() throws Exception {
+    void shouldReturn202WhenPaymentIsAcceptedForAsynchronousProcessing() throws Exception {
         CreatePaymentRequest request = new CreatePaymentRequest(
                 new BigDecimal("150.00"), "BRL", PaymentMethod.PIX
         );
@@ -60,7 +61,8 @@ class CreatePaymentControllerTest {
                         .header("X-Customer-Id", "cust-123")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated())
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("/v1/payments/")))
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.customerId").value("cust-123"))
                 .andExpect(jsonPath("$.status").value("PENDING"));

@@ -32,7 +32,7 @@ class PaymentPersistenceAdapterTest {
     @Test
     void shouldSavePayment() {
         Payment payment = Payment.create("cust", "idemp", Money.of(BigDecimal.TEN, "BRL"), PaymentMethod.PIX);
-        when(repository.save(any(PaymentJpaEntity.class))).thenAnswer(i -> i.getArguments()[0]);
+        when(repository.saveAndFlush(any(PaymentJpaEntity.class))).thenAnswer(i -> i.getArguments()[0]);
 
         Payment saved = adapter.save(payment);
 
@@ -57,7 +57,7 @@ class PaymentPersistenceAdapterTest {
     }
 
     @Test
-    void shouldFindByIdempotencyKey() {
+    void shouldFindByCustomerAndIdempotencyKey() {
         UUID id = UUID.randomUUID();
         Instant now = Instant.now();
         PaymentJpaEntity realEntity = new PaymentJpaEntity(
@@ -65,9 +65,9 @@ class PaymentPersistenceAdapterTest {
                 PaymentMethod.PIX, PaymentStatus.PENDING, null, now, now
         );
 
-        when(repository.findByIdempotencyKey("idemp-key")).thenReturn(Optional.of(realEntity));
+        when(repository.findByCustomerIdAndIdempotencyKey("cust-1", "idemp-key")).thenReturn(Optional.of(realEntity));
 
-        Optional<Payment> result = adapter.findByIdempotencyKey("idemp-key");
+        Optional<Payment> result = adapter.findByCustomerIdAndIdempotencyKey("cust-1", "idemp-key");
 
         assertTrue(result.isPresent());
         assertEquals("idemp-key", result.get().getIdempotencyKey());

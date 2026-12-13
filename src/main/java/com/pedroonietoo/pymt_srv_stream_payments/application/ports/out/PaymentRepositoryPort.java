@@ -9,5 +9,8 @@ public interface PaymentRepositoryPort {
 
     Payment save(Payment payment);
     Optional<Payment> findById(UUID id);
-    Optional<Payment> findByIdempotencyKey(String idempotencyKey);
+
+    Optional<Payment> findByIdAndCustomerId(UUID id, String customerId);
+
+    Optional<Payment> findByCustomerIdAndIdempotencyKey(String customerId, String idempotencyKey);
 }

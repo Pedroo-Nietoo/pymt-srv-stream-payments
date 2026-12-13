@@ -15,6 +15,7 @@ public class Payment {
     private String failureReason;
     private final Instant createdAt;
     private Instant updatedAt;
+    private final Long version;
 
     public Payment(UUID id,
                    String customerId,
@@ -25,6 +26,19 @@ public class Payment {
                    String failureReason,
                    Instant createdAt,
                    Instant updatedAt) {
+        this(id, customerId, idempotencyKey, money, method, status, failureReason, createdAt, updatedAt, null);
+    }
+
+    public Payment(UUID id,
+                   String customerId,
+                   String idempotencyKey,
+                   Money money,
+                   PaymentMethod method,
+                   PaymentStatus status,
+                   String failureReason,
+                   Instant createdAt,
+                   Instant updatedAt,
+                   Long version) {
         this.id = Objects.requireNonNull(id, "ID cannot be null");
         this.customerId = Objects.requireNonNull(customerId, "CustomerId cannot be null");
         this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "IdempotencyKey cannot be null");
@@ -34,6 +48,7 @@ public class Payment {
         this.failureReason = failureReason;
         this.createdAt = Objects.requireNonNull(createdAt, "CreatedAt cannot be null");
         this.updatedAt = Objects.requireNonNull(updatedAt, "UpdatedAt cannot be null");
+        this.version = version;
     }
 
     public static Payment create(String customerId, String idempotencyKey, Money money, PaymentMethod method) {
@@ -69,6 +84,12 @@ public class Payment {
         this.updatedAt = Instant.now();
     }
 
+    public void requestCancellation() {
+        validateTransition(PaymentStatus.CANCELLATION_REQUESTED);
+        this.status = PaymentStatus.CANCELLATION_REQUESTED;
+        this.updatedAt = Instant.now();
+    }
+
     public void fail(String reason) {
         validateTransition(PaymentStatus.FAILED);
         this.status = PaymentStatus.FAILED;
@@ -93,4 +114,11 @@ public class Payment {
     public String getFailureReason() { return failureReason; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public Long getVersion() { return version; }
+
+    public boolean hasSameRequest(String customerId, Money requestedMoney, PaymentMethod requestedMethod) {
+        return this.customerId.equals(customerId)
+                && this.money.equals(requestedMoney)
+                && this.method == requestedMethod;
+    }
 }

@@ -18,6 +18,8 @@ USER spring:spring
 
 COPY --from=builder /build/target/*.jar app.jar
 
-EXPOSE 8080
+ENV SPRING_PROFILES_ACTIVE=prod
+
+EXPOSE 8080 8081
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

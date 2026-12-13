@@ -1,6 +1,9 @@
 package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web;
 
 import com.pedroonietoo.pymt_srv_stream_payments.application.ports.in.CancelPaymentUseCase;
+import com.pedroonietoo.pymt_srv_stream_payments.domain.models.Money;
+import com.pedroonietoo.pymt_srv_stream_payments.domain.models.Payment;
+import com.pedroonietoo.pymt_srv_stream_payments.domain.models.PaymentMethod;
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web.exception.RestExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,7 +16,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.UUID;
 
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -36,11 +39,19 @@ class CancelPaymentControllerTest {
     }
 
     @Test
-    void shouldReturn204WhenCancellationIsSuccessful() throws Exception {
-        UUID id = UUID.randomUUID();
-        doNothing().when(cancelPaymentUseCase).execute(id);
+    void shouldReturn202WhenCancellationIsAccepted() throws Exception {
+        Payment payment = Payment.create(
+                "cust-1", "key", Money.of(java.math.BigDecimal.TEN, "BRL"), PaymentMethod.PIX
+        );
+        UUID id = payment.getId();
+        payment.requestCancellation();
+        when(cancelPaymentUseCase.execute(id, "cust-1")).thenReturn(payment);
 
-        mockMvc.perform(post("/payments/{id}/cancel", id))
-                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/payments/{id}/cancel", id).header("X-Customer-Id", "cust-1"))
+                .andExpect(status().isAccepted())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Location", org.hamcrest.Matchers.containsString("/v1/payments/")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.status").value("CANCELLATION_REQUESTED"));
     }
 }

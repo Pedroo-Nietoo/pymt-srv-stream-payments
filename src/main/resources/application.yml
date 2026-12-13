@@ -2,7 +2,7 @@ spring:
   application:
     name: pymt-srv-stream-payments
   profiles:
-    active: local
+    default: local
   threads:
     virtual:
       enabled: true

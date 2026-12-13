@@ -1,0 +1,38 @@
+groups:
+  - name: payment-service
+    rules:
+      - alert: PaymentOutboxBacklogHigh
+        expr: payments_outbox_pending > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Payment outbox backlog is high
+          description: The pending outbox backlog has been above 100 events for five minutes.
+
+      - alert: PaymentOutboxEventStale
+        expr: payments_outbox_oldest_pending_age > 60
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Payment outbox event is stale
+          description: The oldest pending payment event has not been published for over one minute.
+
+      - alert: PaymentOutboxEventsFailed
+        expr: payments_outbox_failed > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Payment events exhausted publication retries
+          description: One or more outbox events need investigation and an explicit redrive.
+
+      - alert: PaymentKafkaDeadLetterMessages
+        expr: increase(payments_kafka_dlt_messages_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Payment result events reached the DLT
+          description: Inspect the dead-letter topic and consumer logs before replaying the event.

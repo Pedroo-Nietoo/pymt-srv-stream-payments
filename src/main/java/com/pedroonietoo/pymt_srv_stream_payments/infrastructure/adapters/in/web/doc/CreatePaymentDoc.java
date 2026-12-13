@@ -11,6 +11,9 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 
 @Tag(name = "Payments", description = "Endpoints para gerenciamento do fluxo de pagamentos")
@@ -22,8 +25,8 @@ public interface CreatePaymentDoc {
     )
     @ApiResponses(value = {
             @ApiResponse(
-                    responseCode = "201",
-                    description = "Pagamento criado com sucesso",
+                    responseCode = "202",
+                    description = "Intenção aceita para processamento assíncrono",
                     content = @Content(schema = @Schema(implementation = PaymentResponse.class))
             ),
             @ApiResponse(
@@ -37,25 +40,23 @@ public interface CreatePaymentDoc {
                     in = ParameterIn.HEADER,
                     name = "Idempotency-Key",
                     required = true,
-                    description = "Chave única da requisição para prevenir duplicidade",
+                    description = "Chave única da requisição; escopada ao cliente",
                     example = "b7a2e2f4-7e82-4217-91f9-9eb10c9c223a"
-            )
-            String idempotencyKey,
+            ) @NotBlank @Size(max = 150) String idempotencyKey,
 
             @Parameter(
                     in = ParameterIn.HEADER,
                     name = "X-Customer-Id",
                     required = true,
-                    description = "Identificador do cliente pagador",
+                    description = "Identificador do cliente propagado pelo BFF",
                     example = "cust_123456"
-            )
-            String customerId,
+            ) @NotBlank @Size(max = 100) String customerId,
 
             @RequestBody(
                     description = "Informações monetárias e método do pagamento",
                     required = true,
                     content = @Content(schema = @Schema(implementation = CreatePaymentRequest.class))
             )
-            CreatePaymentRequest request
+            @Valid CreatePaymentRequest request
     );
 }
