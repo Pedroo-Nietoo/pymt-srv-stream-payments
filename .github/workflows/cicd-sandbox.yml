@@ -12,18 +12,18 @@ on:
         required: false
         type: boolean
         default: false
-#      enable_deploy_option:
-#        description: Enable deploy to Render
-#        required: false
-#        type: boolean
-#        default: false
+      #      enable_deploy_option:
+      #        description: Enable deploy to Render
+      #        required: false
+      #        type: boolean
+      #        default: false
 
 permissions:
   contents: read
 
 env:
-  JAVA_VERSION: '21'
-  JAVA_DISTRIBUTION: 'temurin'
+  JAVA_VERSION: "21"
+  JAVA_DISTRIBUTION: "temurin"
 
 jobs:
   quality:
