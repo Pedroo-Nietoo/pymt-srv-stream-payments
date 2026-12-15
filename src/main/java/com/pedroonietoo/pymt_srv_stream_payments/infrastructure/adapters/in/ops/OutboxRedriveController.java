@@ -18,15 +18,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/internal/ops/outbox")
 @ConditionalOnProperty(name = "app.outbox.redrive.enabled", havingValue = "true")
-public class OutboxRedriveController {
+public class OutboxRedriveController implements OutboxRedriveDoc {
 
     private final OutboxRedriveService redriveService;
     private final String expectedToken;
 
     public OutboxRedriveController(
             OutboxRedriveService redriveService,
-            @Value("${app.outbox.redrive.token}") String expectedToken
-    ) {
+            @Value("${app.outbox.redrive.token}") String expectedToken) {
         if (expectedToken.isBlank()) {
             throw new IllegalStateException("Outbox redrive requires a non-blank operations token");
         }
@@ -35,10 +34,10 @@ public class OutboxRedriveController {
     }
 
     @PostMapping("/{eventId}/redrive")
+    @Override
     public ResponseEntity<Void> redrive(
             @PathVariable UUID eventId,
-            @RequestHeader("X-Operations-Token") String providedToken
-    ) {
+            @RequestHeader("X-Operations-Token") String providedToken) {
         if (!MessageDigest.isEqual(
                 expectedToken.getBytes(StandardCharsets.UTF_8),
                 providedToken.getBytes(StandardCharsets.UTF_8))) {
