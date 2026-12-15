@@ -57,6 +57,9 @@ public class OutboxEventJpaEntity {
     @Column(name = "redrive_count", nullable = false)
     private int redriveCount;
 
+    @Column(name = "request_id", length = 64)
+    private String requestId;
+
     protected OutboxEventJpaEntity() {
     }
 
@@ -130,4 +133,6 @@ public class OutboxEventJpaEntity {
     public Instant getClaimExpiresAt() { return claimExpiresAt; }
     public String getLastError() { return lastError; }
     public int getRedriveCount() { return redriveCount; }
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 }

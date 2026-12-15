@@ -125,6 +125,7 @@ docker compose up --build
 ```
 
 Serviços locais (portas vinculadas a `127.0.0.1`): API/Swagger UI em `http://localhost:8080/swagger-ui.html`, Kafka UI em `http://localhost:8085`, Prometheus em `http://localhost:9090` e Grafana em `http://localhost:3000` (credenciais locais `admin`/`admin`). Se alguma porta padrão estiver ocupada, `POSTGRES_PORT`, `PROMETHEUS_PORT` e `GRAFANA_PORT` permitem escolher portas locais alternativas no Compose. Não reutilize credenciais de exemplo fora de um ambiente local.
+Serviços locais (portas vinculadas a `127.0.0.1`): API/Swagger UI em `http://localhost:8080/swagger-ui.html`, Kafka UI em `http://localhost:8085`, Prometheus em `http://localhost:9090`, Loki em `http://localhost:3100` e Grafana em `http://localhost:3000` (credenciais locais `admin`/`admin`). O Alloy coleta os logs do container da aplicação e os envia ao Loki. Não reutilize credenciais de exemplo fora de um ambiente local.
 
 O perfil local roda migrations Flyway e mostra detalhes de health. A imagem Docker seleciona `prod` por padrão; esse perfil exige `DB_URL`, `DB_USER`, `DB_PASSWORD` e `KAFKA_BROKERS`, e mantém management na porta `8081`. O Compose local seleciona `local` explicitamente. Verifique a porta do management e restrinja-a à rede operacional no deploy.
 
@@ -140,6 +141,7 @@ O perfil local roda migrations Flyway e mostra detalhes de health. A imagem Dock
 | Métricas Prometheus | `http://localhost:8080/actuator/prometheus`       | Scrape da aplicação                       |
 | Kafka UI            | `http://localhost:8085`                           | Inspecione tópicos e mensagens locais     |
 | Prometheus          | `http://localhost:9090`                           | Consultas e regras de alerta              |
+| Loki                | `http://localhost:3100`                           | Backend local de logs                     |
 | Grafana             | `http://localhost:3000`                           | Login local de exemplo: `admin` / `admin` |
 
 No perfil prod, o management é servido na porta `8081` e expõe health e Prometheus. Restrinja essa porta à rede operacional.
@@ -164,6 +166,7 @@ Não versione segredos nem reutilize credenciais do Compose em ambientes externo
 ## Métricas e saúde
 
 O Actuator expõe métricas Prometheus e liveness/readiness. Métricas próprias incluem backlog e idade do evento pendente (`payments.outbox.pending`, `payments.outbox.oldest.pending.age`), eventos `FAILED`, publicações e tentativas falhas da outbox, e mensagens entregues à DLT. O dashboard local de Grafana já acompanha essas séries; use dashboards e alertas de produção adaptados ao volume e SLOs reais.
+O Actuator expõe métricas Prometheus e liveness/readiness. O dashboard **Payments | Request Observability & Debug** combina métricas agregadas com logs individuais consultados do Loki. Cada request `/v1` tem `requestId`, método, rota, status e duração; para `POST /v1/payments`, apenas `amount`, `currency` e `method` são incluídos em `payloadSummary`. O body completo e headers de cliente, idempotência e operações não são registrados. Logs são locais, retidos por até sete dias e não existem retroativamente para requests anteriores à ativação do pipeline.
 
 ## Testes e carga
 
@@ -181,7 +184,7 @@ k6 run -e BASE_URL=http://localhost:8080 -e VUS=10 -e DURATION=60s performance/k
 
 O profile local permite 100 operações por segundo por padrão para não limitar prematuramente uma execução de estudo; ajuste `PAYMENT_API_RATE_LIMIT` e `PAYMENT_API_RATE_REFRESH` no Compose conforme a carga pretendida. O script mede criação e consulta, usa uma chave de idempotência por iteração, aplica pacing configurável (`THINK_TIME`, 250 ms por padrão) e limites iniciais de erro e p95. Esses limites são referências para estudo, não SLOs de produção; não execute contra ambientes compartilhados ou externos sem autorização.
 
-O script atual mede as respostas HTTP e não espera sozinho a conclusão do processamento assíncrono nem a drenagem da outbox. Acompanhe backlog, idade dos eventos e taxa de publicação no Grafana durante o teste. O resultado de carga local registrado está em [PENDENCIAS.md](PENDENCIAS.md); um plano de validação mais completo está em [docs/testes-e-performance.md](docs/testes-e-performance.md).
+O script atual mede as respostas HTTP e não espera sozinho a conclusão do processamento assíncrono nem a drenagem da outbox. Acompanhe backlog, idade dos eventos e taxa de publicação no Grafana durante o teste. O resultado de carga local registrado está em [TODO.md](TODO.md); um plano de validação mais completo está em [docs/testes-e-performance.md](docs/testes-e-performance.md).
 
 ## CI/CD
 
@@ -193,7 +196,7 @@ O workflow atual em `.github/workflows/cicd-sandbox.yml` compila e testa o proje
 src/main/java/       Aplicação, domínio e adaptadores
 src/main/resources/  Configuração e migrações Flyway
 src/test/java/       Testes unitários e de integração
-observability/       Prometheus, alertas e provisionamento Grafana
+observability/       Prometheus, Loki/Alloy, alertas e dashboards Grafana
 performance/         Cenário k6 para a API HTTP
 docs/                Guias de arquitetura, fluxos e operação
 ```

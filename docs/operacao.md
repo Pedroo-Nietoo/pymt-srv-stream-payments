@@ -13,7 +13,9 @@ docker compose up --build
 | API e Swagger UI | `http://localhost:8080/swagger-ui.html` |
 | Kafka UI         | `http://localhost:8085`                 |
 | Prometheus       | `http://localhost:9090`                 |
+| Loki             | `http://localhost:3100`                 |
 | Grafana          | `http://localhost:3000`                 |
+O dashboard provisionado é **Payments | Request Observability & Debug**. Ele organiza logs individuais primeiro e usa Prometheus para sinais agregados:
 
 O Grafana local usa credenciais de exemplo `admin`/`admin`; elas são apenas para desenvolvimento e não devem ser reutilizadas fora dele. As portas são publicadas em `127.0.0.1` pelo Compose.
 
@@ -22,17 +24,26 @@ O Grafana local usa credenciais de exemplo `admin`/`admin`; elas são apenas par
 O dashboard provisionado é **Payment service operations**. Ele mostra:
 
 | Painel                      | O que indica                                             |
-| --------------------------- | -------------------------------------------------------- |
-| Pending outbox events       | Quantidade atual de eventos pendentes                    |
-| Oldest pending event age    | Idade do evento pendente mais antigo                     |
-| Failed outbox events        | Eventos que esgotaram tentativas de publicação           |
-| Published events per minute | Taxa recente de publicação                               |
-| Publish failures per minute | Taxa recente de tentativas malsucedidas                  |
-| Kafka dead-letter messages  | Contador de mensagens encaminhadas à DLT pelo consumidor |
+| Área/painel | O que indica |
+|---|---|
+| Requests e resumo do payload | Uma linha por request com método, rota, status, duração, requestId, recurso e payloadSummary permitido |
+| Application warnings e errors | Logs WARN/ERROR do container da aplicação |
+| Requests no intervalo | Contagem dos logs Loki no período selecionado |
+| HTTP 5xx e latência | Erros HTTP e histogramas p50/p95, quando há amostras suficientes |
+| Requests agregados por método/rota/status | Contadores Prometheus acumulados desde o boot |
+| Outbox/Kafka e recursos | Backlog, falhas, DLT, CPU, heap e pool Hikari |
 
 Gauge como `payments_outbox_pending` representa o valor atual. Counter como `payments_outbox_published_total` e `payments_kafka_dlt_messages_total` é cumulativo desde o início do processo/coleta; use `rate` ou `increase` para observar variações em uma janela.
 
 O painel da DLT não mostra o conteúdo nem o tamanho atual do tópico. Ele mostra quantas mensagens o handler registrou como entregues à DLT. Para inspecionar payload, headers e offsets, consulte o tópico `.dlt` pela Kafka UI e correlacione com os logs.
+
+### Requisições individuais
+### Requisições individuais
+
+O Alloy lê os logs estruturados do container `app` e os envia ao Loki. Cada request `/v1` recebe um `X-Request-ID` na resposta e registra método, rota, status, duração e `Location`. Para `POST /v1/payments`, somente `amount`, `currency` e `method` entram no `payloadSummary`; o body completo e os headers `X-Customer-Id`, `Idempotency-Key` e `X-Operations-Token` não são registrados.
+Use o intervalo de tempo do dashboard para localizar chamadas. A linha já mostra método, rota, status, duração, payload resumo, `requestId` e `Location`; expanda para ver os campos JSON completos. Pesquise pelo `requestId` em Loki para correlacionar eventos. Logs anteriores à ativação do pipeline não podem ser reconstruídos; Loki local retém até sete dias. Alloy coleta apenas o container da aplicação, não os headers HTTP, dados do PostgreSQL ou mensagens Kafka.
+
+Use o intervalo de tempo do dashboard para localizar chamadas. Expanda uma linha para inspecionar os campos JSON e copie o `requestId` para correlação. Logs anteriores à ativação do Loki não podem ser reconstruídos; o backend local retém até sete dias.
 
 ## Alertas versionados
 

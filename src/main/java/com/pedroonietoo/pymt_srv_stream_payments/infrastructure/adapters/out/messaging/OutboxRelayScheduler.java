@@ -6,14 +6,17 @@ import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.per
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -76,10 +79,23 @@ public class OutboxRelayScheduler {
 
     private void publishSingleEvent(OutboxEventJpaEntity event) {
         String topic = buildTopicName(event.getAggregateType());
+        String requestId = event.getRequestId();
+        boolean hasRequestId = requestId != null && !requestId.isBlank();
+
+        if (hasRequestId) {
+            MDC.put("requestId", requestId);
+        }
 
         try {
-            kafkaTemplate.send(topic, event.getAggregateId(), event.getPayload())
-                    .get(kafkaTimeoutSeconds, TimeUnit.SECONDS);
+            if (hasRequestId) {
+                ProducerRecord<String, String> record = new ProducerRecord<>(
+                        topic, event.getAggregateId(), event.getPayload());
+                record.headers().add("X-Request-ID", requestId.getBytes(StandardCharsets.UTF_8));
+                kafkaTemplate.send(record).get(kafkaTimeoutSeconds, TimeUnit.SECONDS);
+            } else {
+                kafkaTemplate.send(topic, event.getAggregateId(), event.getPayload())
+                        .get(kafkaTimeoutSeconds, TimeUnit.SECONDS);
+            }
 
             event.markAsProcessed();
             outboxRepository.save(event);
@@ -94,6 +110,10 @@ public class OutboxRelayScheduler {
 
             log.error("Outbox publish failed: id={}, attempt={}/{}, status={}",
                     event.getId(), event.getAttempts(), maxAttempts, event.getStatus(), exception);
+        } finally {
+            if (hasRequestId) {
+                MDC.remove("requestId");
+            }
         }
     }
 

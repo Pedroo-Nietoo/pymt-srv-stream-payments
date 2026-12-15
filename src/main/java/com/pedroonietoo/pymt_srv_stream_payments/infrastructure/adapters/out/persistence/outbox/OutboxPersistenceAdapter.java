@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pedroonietoo.pymt_srv_stream_payments.application.events.EventEnvelope;
 import com.pedroonietoo.pymt_srv_stream_payments.application.ports.out.OutboxEventPort;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -33,6 +34,10 @@ public class OutboxPersistenceAdapter implements OutboxEventPort {
                 event.eventType(),
                 jsonPayload
         );
+        String requestId = MDC.get("requestId");
+        if (requestId != null && !requestId.isBlank()) {
+            entity.setRequestId(requestId);
+        }
 
         outboxRepository.save(entity);
     }

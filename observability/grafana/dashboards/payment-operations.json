@@ -1,8 +1,8 @@
 {
   "id": null,
   "uid": "payment-operations",
-  "title": "Payments | Service Operations",
-  "description": "Visão operacional do serviço de pagamentos. Thresholds são referências locais e devem ser ajustados aos SLOs do ambiente.",
+  "title": "Payments | Request Observability & Debug",
+  "description": "Logs individuais da API em destaque, com métricas de tráfego, processamento assíncrono e capacidade como contexto operacional.",
   "tags": [
     "payments",
     "outbox",
@@ -11,10 +11,10 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
-  "refresh": "15s",
+  "version": 9,
+  "refresh": "10s",
   "time": {
-    "from": "now-6h",
+    "from": "now-30m",
     "to": "now"
   },
   "fiscalYearStartMonth": 0,
@@ -24,7 +24,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "Disponibilidade e performance da API",
+      "title": "API · visão rápida",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -37,8 +37,8 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Prometheus scrape",
-      "description": "1 = target acessível; 0 = scrape indisponível.",
+      "title": "App metrics",
+      "description": "1 = Prometheus está coletando métricas da aplicação.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -103,7 +103,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
+        "w": 4,
         "x": 0,
         "y": 1
       }
@@ -111,15 +111,16 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Requisições de pagamento / min",
-      "description": "Taxa média dos últimos 5 minutos nas rotas /v1/payments.",
+      "title": "Requests no intervalo",
+      "description": "Contagem de logs individuais na janela selecionada acima.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "loki",
+        "uid": "loki"
       },
       "targets": [
         {
-          "expr": "sum(rate(http_server_requests_seconds_count{job=\"payment-service\",uri=~\"/v1/payments.*\"}[5m])) * 60",
+          "expr": "sum(count_over_time({service=\"payment-service\"} | json | event=\"http.server.request\" [$__range])) or vector(0)",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -150,23 +151,23 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 3,
+        "w": 4,
+        "x": 4,
         "y": 1
       }
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "Respostas HTTP 5xx",
-      "description": "Percentual de respostas 5xx nas rotas de pagamento, janela de 5 minutos.",
+      "title": "HTTP 5xx · últimos 5 min",
+      "description": "Quantidade de respostas 5xx nas rotas de pagamento.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "targets": [
         {
-          "expr": "100 * sum(rate(http_server_requests_seconds_count{job=\"payment-service\",uri=~\"/v1/payments.*\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"payment-service\",uri=~\"/v1/payments.*\"}[5m])), 1e-9)",
+          "expr": "sum(increase(http_server_requests_seconds_count{job=\"payment-service\",uri=~\"/v1/payments.*\",status=~\"5..\"}[5m])) or vector(0)",
           "refId": "A"
         }
       ],
@@ -175,8 +176,7 @@
           "color": {
             "mode": "thresholds"
           },
-          "unit": "percent",
-          "decimals": 2,
+          "unit": "short",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -214,77 +214,13 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 6,
+        "w": 4,
+        "x": 8,
         "y": 1
       }
     },
     {
       "id": 5,
-      "type": "stat",
-      "title": "Latência p95",
-      "description": "p95 HTTP de pagamento em 5 minutos. Thresholds são referências, não SLOs definidos.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"payment-service\",uri=~\"/v1/payments.*\"}[5m])))",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "unit": "s",
-          "decimals": 3,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.5
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 3,
-        "x": 9,
-        "y": 1
-      }
-    },
-    {
-      "id": 6,
       "type": "stat",
       "title": "Outbox pendente",
       "description": "Eventos aguardando publicação no Kafka.",
@@ -341,7 +277,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
+        "w": 4,
         "x": 12,
         "y": 1
       }
@@ -400,8 +336,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 15,
+        "w": 4,
+        "x": 16,
         "y": 1
       }
     },
@@ -462,24 +398,24 @@
         "wideLayout": true
       },
       "gridPos": {
-        "h": 4,
-        "w": 3,
+        "h": 8,
+        "w": 6,
         "x": 18,
-        "y": 1
+        "y": 39
       }
     },
     {
       "id": 9,
       "type": "stat",
-      "title": "Chegadas à DLT · 5 min",
-      "description": "Incremento do handler DLT; não representa o tamanho atual do tópico.",
+      "title": "Mensagens encaminhadas à DLT",
+      "description": "Contador do handler DLT desde a inicialização do processo.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "targets": [
         {
-          "expr": "increase(payments_kafka_dlt_messages_total[5m])",
+          "expr": "payments_kafka_dlt_messages_total",
           "refId": "A"
         }
       ],
@@ -522,21 +458,21 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 21,
+        "w": 4,
+        "x": 20,
         "y": 1
       }
     },
     {
       "id": 10,
       "type": "row",
-      "title": "Tráfego e latência HTTP",
+      "title": "Tráfego, latência e erros HTTP",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 5
+        "y": 20
       },
       "panels": []
     },
@@ -600,9 +536,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 8,
         "x": 0,
-        "y": 6
+        "y": 21
       }
     },
     {
@@ -671,9 +607,42 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 6
+        "w": 8,
+        "x": 8,
+        "y": 21
+      }
+    },
+    {
+      "id": 25,
+      "type": "logs",
+      "title": "Logs da aplicação · por nível e correlação",
+      "description": "Logs da aplicação filtrados por nível (padrão WARN|ERROR), requestId e paymentId.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "expr": "{service=\"payment-service\"} |~ \".*${request_id:regex}.*\" |~ \".*${payment_id:regex}.*\" | json | level=~\"${log_level:raw}\" | line_format \"{{.level}} {{.logger_name}}{{if .requestId}} [req={{.requestId}}]{{end}} | {{.message}}\"",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending",
+        "enableInfiniteScrolling": false
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 21
       }
     },
     {
@@ -685,7 +654,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 14
+        "y": 38
       },
       "panels": []
     },
@@ -750,9 +719,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
+        "w": 6,
         "x": 0,
-        "y": 15
+        "y": 39
       }
     },
     {
@@ -818,9 +787,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 15
+        "w": 6,
+        "x": 6,
+        "y": 39
       }
     },
     {
@@ -834,7 +803,7 @@
       },
       "targets": [
         {
-          "expr": "increase(payments_kafka_dlt_messages_total[5m])",
+          "expr": "increase(payments_kafka_dlt_messages_total[5m]) or vector(0)",
           "legendFormat": "mensagens / 5 min",
           "refId": "A"
         }
@@ -888,9 +857,42 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 15
+        "w": 6,
+        "x": 12,
+        "y": 39
+      }
+    },
+    {
+      "id": 26,
+      "type": "logs",
+      "title": "Logs Outbox & Kafka · publicações e falhas",
+      "description": "Logs INFO, WARN e ERROR do OutboxRelayScheduler, OutboxRedriveService e PaymentResultKafkaConsumer, correlacionados por requestId.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "expr": "{service=\"payment-service\"} |~ \".*${request_id:regex}.*\" |~ \".*${payment_id:regex}.*\" | json | logger_name=~\".*(OutboxRelayScheduler|OutboxRedriveService|PaymentResultKafkaConsumer).*\" | level=~\"INFO|WARN|ERROR\" | line_format \"{{.level}} {{if .requestId}}[req={{.requestId}}] {{end}}{{.message}}\"",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending",
+        "enableInfiniteScrolling": false
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 47
       }
     },
     {
@@ -902,7 +904,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 55
       },
       "panels": []
     },
@@ -968,7 +970,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 24
+        "y": 56
       }
     },
     {
@@ -1045,7 +1047,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 24
+        "y": 56
       }
     },
     {
@@ -1121,7 +1123,118 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 24
+        "y": 56
+      }
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "Requisições HTTP por endpoint",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Contagem acumulada por método, rota e status",
+      "description": "Agrega contadores desde o início do processo. Métricas não armazenam o corpo ou os dados individuais de cada requisição.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (method, uri, status) (http_server_requests_seconds_count{job=\"payment-service\",uri=~\"/v1/payments.*\"})",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      }
+    },
+    {
+      "id": 23,
+      "type": "row",
+      "title": "Logs individuais das requisições · payload e requestId",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "id": 24,
+      "type": "logs",
+      "title": "Requests e resumo do payload",
+      "description": "Um log por chamada com status, latência, requestId e resumo permitido do payload. Filtrável por requestId, paymentId e status HTTP.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "expr": "{service=\"payment-service\"} |~ \".*${request_id:regex}.*\" |~ \".*${payment_id:regex}.*\" | json | event=\"http.server.request\" | status=~\"${http_status:raw}\" | line_format \"{{.method}} {{.uri}} -> HTTP {{.status}} | {{.durationMs}} ms | requestId={{.requestId}}{{if .payloadSummary_amount}} | amount={{.payloadSummary_amount}} {{.payloadSummary_currency}} method={{.payloadSummary_method}}{{end}}{{if .resourceLocation}} | resource={{.resourceLocation}}{{end}}\"",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending",
+        "enableInfiniteScrolling": false
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 6
       }
     }
   ],
@@ -1130,6 +1243,80 @@
   },
   "links": [],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "request_id",
+        "label": "requestId",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "selected": false,
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      },
+      {
+        "name": "payment_id",
+        "label": "paymentId",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "selected": false,
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      },
+      {
+        "name": "http_status",
+        "label": "Status HTTP",
+        "type": "custom",
+        "query": ".*,2..,4..,5..,202,200,400,404,409,429,500",
+        "current": {
+          "selected": true,
+          "text": ".*",
+          "value": ".*"
+        },
+        "options": [
+          { "selected": true, "text": ".*", "value": ".*" },
+          { "selected": false, "text": "2..", "value": "2.." },
+          { "selected": false, "text": "4..", "value": "4.." },
+          { "selected": false, "text": "5..", "value": "5.." },
+          { "selected": false, "text": "202", "value": "202" },
+          { "selected": false, "text": "200", "value": "200" },
+          { "selected": false, "text": "400", "value": "400" },
+          { "selected": false, "text": "404", "value": "404" },
+          { "selected": false, "text": "409", "value": "409" },
+          { "selected": false, "text": "429", "value": "429" },
+          { "selected": false, "text": "500", "value": "500" }
+        ],
+        "includeAll": false,
+        "multi": false,
+        "hide": 0
+      },
+      {
+        "name": "log_level",
+        "label": "Nível de log",
+        "type": "custom",
+        "query": "WARN|ERROR,ERROR,WARN,INFO,INFO|WARN|ERROR,DEBUG|INFO|WARN|ERROR",
+        "current": {
+          "selected": true,
+          "text": "WARN|ERROR",
+          "value": "WARN|ERROR"
+        },
+        "options": [
+          { "selected": true, "text": "WARN|ERROR", "value": "WARN|ERROR" },
+          { "selected": false, "text": "ERROR", "value": "ERROR" },
+          { "selected": false, "text": "WARN", "value": "WARN" },
+          { "selected": false, "text": "INFO", "value": "INFO" },
+          { "selected": false, "text": "INFO|WARN|ERROR", "value": "INFO|WARN|ERROR" },
+          { "selected": false, "text": "DEBUG|INFO|WARN|ERROR", "value": "DEBUG|INFO|WARN|ERROR" }
+        ],
+        "includeAll": false,
+        "multi": false,
+        "hide": 0
+      }
+    ]
   }
 }

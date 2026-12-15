@@ -2,14 +2,17 @@ package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.me
 
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.OutboxEventJpaEntity;
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.SpringDataOutboxRepository;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.core.KafkaTemplate;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -88,6 +91,28 @@ class OutboxRelaySchedulerTest {
         assertEquals(1, event.getAttempts());
         assertEquals(com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.OutboxStatus.PENDING,
                 event.getStatus());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldPropagateRequestIdHeaderWhenPresent() throws Exception {
+        OutboxEventJpaEntity event = claimedEvent();
+        event.setRequestId("req-abc-123");
+        when(outboxClaimService.claimAvailable()).thenReturn(List.of(event));
+
+        CompletableFuture future = mock(CompletableFuture.class);
+        when(future.get(5, TimeUnit.SECONDS)).thenReturn(null);
+        when(kafkaTemplate.send(any(ProducerRecord.class))).thenReturn(future);
+
+        scheduler.processPendingEvents();
+
+        ArgumentCaptor<ProducerRecord<String, String>> captor = ArgumentCaptor.forClass(ProducerRecord.class);
+        verify(kafkaTemplate).send(captor.capture());
+        ProducerRecord<String, String> sent = captor.getValue();
+        assertEquals("pymt-srv.payment-events", sent.topic());
+        assertEquals("id-123", sent.key());
+        assertEquals("req-abc-123",
+                new String(sent.headers().lastHeader("X-Request-ID").value(), StandardCharsets.UTF_8));
     }
 
     private OutboxEventJpaEntity claimedEvent() {

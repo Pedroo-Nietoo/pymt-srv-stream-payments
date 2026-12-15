@@ -210,8 +210,13 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private ResponseEntity<Object> buildResponseEntity(ApiErrorResponse apiError, Exception ex) {
-        TECHNICAL_LOGGER.error("Exception handled [Status: {} | ErrorCode: {} | Message: {}]",
-                apiError.getStatus(), apiError.getErrorCode(), apiError.getMessage(), ex);
+        if (apiError.getStatus().is5xxServerError()) {
+            TECHNICAL_LOGGER.error("Exception handled [Status: {} | ErrorCode: {} | Message: {}]",
+                    apiError.getStatus(), apiError.getErrorCode(), apiError.getMessage(), ex);
+        } else {
+            TECHNICAL_LOGGER.warn("Client error handled [Status: {} | ErrorCode: {} | Message: {}]",
+                    apiError.getStatus(), apiError.getErrorCode(), apiError.getMessage());
+        }
         return new ResponseEntity<>(apiError, apiError.getStatus());
     }
 }
