@@ -1,5 +1,11 @@
 # pymt-srv-stream-payments
 
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=pymt-srv-stream-payments&metric=alert_status&token=f1da3cd52a64d51580b14d883d15fa4a97f74e09)](https://sonarcloud.io/summary/new_code?id=pymt-srv-stream-payments)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=pymt-srv-stream-payments&metric=coverage&token=f1da3cd52a64d51580b14d883d15fa4a97f74e09)](https://sonarcloud.io/summary/new_code?id=pymt-srv-stream-payments)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=pymt-srv-stream-payments&metric=reliability_rating&token=f1da3cd52a64d51580b14d883d15fa4a97f74e09)](https://sonarcloud.io/summary/new_code?id=pymt-srv-stream-payments)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=pymt-srv-stream-payments&metric=security_rating&token=f1da3cd52a64d51580b14d883d15fa4a97f74e09)](https://sonarcloud.io/summary/new_code?id=pymt-srv-stream-payments)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=pymt-srv-stream-payments&metric=sqale_rating&token=f1da3cd52a64d51580b14d883d15fa4a97f74e09)](https://sonarcloud.io/summary/new_code?id=pymt-srv-stream-payments)
+
 Serviço de intenções de pagamento com arquitetura hexagonal, API assíncrona, Apache Kafka e transactional outbox. Este repositório é o serviço dono do registro e estado canônico do pagamento; a integração com o gateway ficará em um segundo microsserviço consumidor, a ser desenvolvido separadamente.
 
 > **Status:** MVP para estudo e evolução. O serviço de gateway de pagamento ainda não faz parte deste repositório, portanto a aprovação/recusa real depende de um consumidor externo.

@@ -127,15 +127,17 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler({NullPointerException.class, IllegalArgumentException.class})
     public ResponseEntity<Object> handleDomainInvariants(RuntimeException ex) {
+        String detail = ex != null ? ex.getMessage() : "Invalid or null argument in domain rule";
         var apiError = new ApiErrorResponse(BAD_REQUEST, "Invalid or null argument in domain rule", ex);
-        apiError.addSubError("INVALID_ARGUMENT", ex.getMessage());
+        apiError.addSubError("INVALID_ARGUMENT", detail);
         return buildResponseEntity(apiError, ex);
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Object> handleIllegalState(IllegalStateException ex) {
+        String detail = ex != null ? ex.getMessage() : "Invalid state transition or operation";
         var apiError = new ApiErrorResponse(UNPROCESSABLE_ENTITY, "Invalid state transition or operation", ex);
-        apiError.addSubError("INVALID_STATE_TRANSITION", ex.getMessage());
+        apiError.addSubError("INVALID_STATE_TRANSITION", detail);
         return buildResponseEntity(apiError, ex);
     }
 
