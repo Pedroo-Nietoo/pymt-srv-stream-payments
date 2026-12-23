@@ -26,6 +26,7 @@ class PaymentResponseTest {
         assertEquals(PaymentMethod.PIX, response.method());
 
         assertNotNull(response.toString());
-        assertEquals(response, response);
+        PaymentResponse copy = PaymentResponse.fromDomain(payment);
+        assertEquals(response, copy);
     }
 }

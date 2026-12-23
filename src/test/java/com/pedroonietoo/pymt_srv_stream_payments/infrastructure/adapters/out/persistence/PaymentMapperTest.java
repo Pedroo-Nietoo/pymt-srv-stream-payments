@@ -28,10 +28,18 @@ class PaymentMapperTest {
 
     @Test
     void shouldMapEntityToDomain() {
-        PaymentJpaEntity entity = new PaymentJpaEntity(
-                UUID.randomUUID(), "cust", "idemp", new BigDecimal("100.00"), "BRL",
-                PaymentMethod.PIX, PaymentStatus.PENDING, null, Instant.now(), Instant.now()
-        );
+        Instant now = Instant.now();
+        PaymentJpaEntity entity = PaymentJpaEntity.builder()
+                .id(UUID.randomUUID())
+                .customerId("cust")
+                .idempotencyKey("idemp")
+                .amount(new BigDecimal("100.00"))
+                .currency("BRL")
+                .method(PaymentMethod.PIX)
+                .status(PaymentStatus.PENDING)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
 
         Payment payment = PaymentMapper.toDomain(entity);
 

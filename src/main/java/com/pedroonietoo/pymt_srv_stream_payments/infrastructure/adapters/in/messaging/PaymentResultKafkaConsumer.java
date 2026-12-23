@@ -1,5 +1,6 @@
 package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.messaging;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pedroonietoo.pymt_srv_stream_payments.application.events.EventEnvelope;
@@ -9,7 +10,6 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -47,7 +47,7 @@ public class PaymentResultKafkaConsumer {
             topics = "${app.kafka.topics.payment-results:pymt-srv.payment-result-events}",
             groupId = "${spring.kafka.consumer.group-id:payment-state-projection}"
     )
-    public void consume(String message) throws Exception {
+    public void consume(String message) throws JsonProcessingException {
         EventEnvelope<PaymentStatusChangedEvent> event = objectMapper.readValue(message, EVENT_TYPE);
         applyPaymentStatusUseCase.execute(event);
     }

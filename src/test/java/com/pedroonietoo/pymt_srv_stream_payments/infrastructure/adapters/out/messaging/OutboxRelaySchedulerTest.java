@@ -21,6 +21,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -182,7 +183,7 @@ class OutboxRelaySchedulerTest {
             maxObserved.accumulateAndGet(current, Math::max);
             twoActive.countDown();
             twoActive.await(2, TimeUnit.SECONDS);
-            Thread.sleep(30);
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(30));
             active.decrementAndGet();
             return future;
         });

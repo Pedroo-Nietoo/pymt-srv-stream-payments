@@ -43,7 +43,6 @@ import org.testcontainers.containers.wait.strategy.Wait;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -153,8 +152,9 @@ class PaymentEventFlowIntegrationTest {
         assertEquals(payment.getId(), replay.getId());
         assertEquals(1, outboxRepository.count());
 
+        var conflictingInput = createInput("cust-a", "same-key", "26.00");
         assertThrows(IdempotencyConflictException.class,
-                () -> createPaymentUseCase.execute(createInput("cust-a", "same-key", "26.00")));
+                () -> createPaymentUseCase.execute(conflictingInput));
         Payment otherCustomer = createPaymentUseCase.execute(createInput("cust-b", "same-key", "25.00"));
         assertEquals(2, paymentRepository.count());
         assertEquals(2, outboxRepository.count());
@@ -237,8 +237,9 @@ class PaymentEventFlowIntegrationTest {
         assertEquals(1L, updatedEntity.getVersion());
 
         staleCopy.fail("processor failure");
+        var staleEntity = PaymentMapper.toJpaEntity(staleCopy);
         assertThrows(OptimisticLockingFailureException.class,
-                () -> paymentRepository.saveAndFlush(PaymentMapper.toJpaEntity(staleCopy)));
+                () -> paymentRepository.saveAndFlush(staleEntity));
     }
 
     @Test

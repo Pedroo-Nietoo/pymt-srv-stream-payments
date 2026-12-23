@@ -3,24 +3,13 @@ package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.pedroonietoo.pymt_srv_stream_payments.application.ports.in.GetPaymentUseCase;
-import com.pedroonietoo.pymt_srv_stream_payments.domain.models.Money;
-import com.pedroonietoo.pymt_srv_stream_payments.domain.models.Payment;
-import com.pedroonietoo.pymt_srv_stream_payments.domain.models.PaymentMethod;
-import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web.exception.RestExceptionHandler;
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.configuration.properties.ServiceAuthProperties;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,18 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ExtendWith(MockitoExtension.class)
 class ServiceAuthenticationFilterTest {
 
     private static final String VALID_TOKEN = "test-service-secret";
-
-    @Mock
-    private GetPaymentUseCase getPaymentUseCase;
 
     private ObjectMapper createObjectMapper() {
         return new ObjectMapper()
@@ -49,22 +30,15 @@ class ServiceAuthenticationFilterTest {
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     }
 
-    private MockMvc buildMockMvc(ServiceAuthProperties properties) {
-        var filter = new ServiceAuthenticationFilter(properties, createObjectMapper());
-        var controller = new GetPaymentController(getPaymentUseCase);
-        return MockMvcBuilders.standaloneSetup(controller)
-                .setControllerAdvice(new RestExceptionHandler())
-                .addFilters(filter)
-                .build();
-    }
-
     @Test
     void shouldFailStartupWhenEnabledWithBlankOrNullToken() {
         ObjectMapper mapper = createObjectMapper();
+        var nullTokenProperties = new ServiceAuthProperties(true, null);
+        var blankTokenProperties = new ServiceAuthProperties(true, "   ");
         assertThrows(IllegalStateException.class,
-                () -> new ServiceAuthenticationFilter(new ServiceAuthProperties(true, null), mapper));
+                () -> new ServiceAuthenticationFilter(nullTokenProperties, mapper));
         assertThrows(IllegalStateException.class,
-                () -> new ServiceAuthenticationFilter(new ServiceAuthProperties(true, "   "), mapper));
+                () -> new ServiceAuthenticationFilter(blankTokenProperties, mapper));
     }
 
     @Test

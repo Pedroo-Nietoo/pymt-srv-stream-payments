@@ -1,6 +1,5 @@
 package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;

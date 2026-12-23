@@ -8,33 +8,33 @@ public final class PaymentMapper {
     private PaymentMapper() { }
 
     public static PaymentJpaEntity toJpaEntity(Payment domain) {
-        return domain == null ? null : new PaymentJpaEntity(
-                domain.getId(),
-                domain.getCustomerId(),
-                domain.getIdempotencyKey(),
-                domain.getMoney().amount(),
-                domain.getMoney().currency(),
-                domain.getMethod(),
-                domain.getStatus(),
-                domain.getFailureReason(),
-                domain.getCreatedAt(),
-                domain.getUpdatedAt(),
-                domain.getVersion()
-        );
+        return domain == null ? null : PaymentJpaEntity.builder()
+                .id(domain.getId())
+                .customerId(domain.getCustomerId())
+                .idempotencyKey(domain.getIdempotencyKey())
+                .amount(domain.getMoney().amount())
+                .currency(domain.getMoney().currency())
+                .method(domain.getMethod())
+                .status(domain.getStatus())
+                .failureReason(domain.getFailureReason())
+                .createdAt(domain.getCreatedAt())
+                .updatedAt(domain.getUpdatedAt())
+                .version(domain.getVersion())
+                .build();
     }
 
     public static Payment toDomain(PaymentJpaEntity entity) {
-        return entity == null ? null : new Payment(
-                entity.getId(),
-                entity.getCustomerId(),
-                entity.getIdempotencyKey(),
-                Money.of(entity.getAmount(), entity.getCurrency()),
-                entity.getMethod(),
-                entity.getStatus(),
-                entity.getFailureReason(),
-                entity.getCreatedAt(),
-                entity.getUpdatedAt(),
-                entity.getVersion()
-        );
+        return entity == null ? null : Payment.builder()
+                .id(entity.getId())
+                .customerId(entity.getCustomerId())
+                .idempotencyKey(entity.getIdempotencyKey())
+                .money(Money.of(entity.getAmount(), entity.getCurrency()))
+                .method(entity.getMethod())
+                .status(entity.getStatus())
+                .failureReason(entity.getFailureReason())
+                .createdAt(entity.getCreatedAt())
+                .updatedAt(entity.getUpdatedAt())
+                .version(entity.getVersion())
+                .build();
     }
 }

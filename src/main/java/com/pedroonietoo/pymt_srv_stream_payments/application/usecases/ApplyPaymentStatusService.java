@@ -7,7 +7,6 @@ import com.pedroonietoo.pymt_srv_stream_payments.application.ports.out.Processed
 import com.pedroonietoo.pymt_srv_stream_payments.domain.events.PaymentStatusChangedEvent;
 import com.pedroonietoo.pymt_srv_stream_payments.domain.exceptions.PaymentNotFoundException;
 import com.pedroonietoo.pymt_srv_stream_payments.domain.models.Payment;
-import com.pedroonietoo.pymt_srv_stream_payments.domain.models.PaymentStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

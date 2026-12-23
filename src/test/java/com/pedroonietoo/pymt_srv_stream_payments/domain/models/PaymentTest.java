@@ -80,16 +80,35 @@ class PaymentTest {
 
     @Test
     void shouldThrowExceptionWhenRequiredConstructorArgumentsAreNull() {
-        assertThrows(NullPointerException.class, () ->
-                new Payment(null, "customer-123", "idemp-key", money, method, PaymentStatus.PENDING, null, Instant.now(), Instant.now())
-        );
+        Instant now = Instant.now();
+        var missingId = Payment.builder()
+                .customerId("customer-123")
+                .idempotencyKey("idemp-key")
+                .money(money)
+                .method(method)
+                .status(PaymentStatus.PENDING)
+                .createdAt(now)
+                .updatedAt(now);
+        assertThrows(NullPointerException.class, missingId::build);
 
-        assertThrows(NullPointerException.class, () ->
-                new Payment(UUID.randomUUID(), null, "idemp-key", money, method, PaymentStatus.PENDING, null, Instant.now(), Instant.now())
-        );
+        var missingCustomer = Payment.builder()
+                .id(UUID.randomUUID())
+                .idempotencyKey("idemp-key")
+                .money(money)
+                .method(method)
+                .status(PaymentStatus.PENDING)
+                .createdAt(now)
+                .updatedAt(now);
+        assertThrows(NullPointerException.class, missingCustomer::build);
 
-        assertThrows(NullPointerException.class, () ->
-                new Payment(UUID.randomUUID(), "customer-123", "idemp-key", null, method, PaymentStatus.PENDING, null, Instant.now(), Instant.now())
-        );
+        var missingMoney = Payment.builder()
+                .id(UUID.randomUUID())
+                .customerId("customer-123")
+                .idempotencyKey("idemp-key")
+                .method(method)
+                .status(PaymentStatus.PENDING)
+                .createdAt(now)
+                .updatedAt(now);
+        assertThrows(NullPointerException.class, missingMoney::build);
     }
 }

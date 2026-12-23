@@ -7,8 +7,6 @@ import com.pedroonietoo.pymt_srv_stream_payments.application.ports.out.OutboxEve
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
-import java.util.UUID;
-
 @Component
 public class OutboxPersistenceAdapter implements OutboxEventPort {
 

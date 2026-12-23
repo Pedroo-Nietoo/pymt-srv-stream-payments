@@ -13,7 +13,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -49,7 +49,7 @@ class OutboxPersistenceAdapterTest {
     @Test
     void shouldThrowExceptionWhenSerializationFails() throws Exception {
         EventEnvelope<String> event = EventEnvelope.v1("PAYMENT_INITIATED", "PAYMENT", "payment-1", "payload");
-        when(objectMapper.writeValueAsString(event)).thenThrow(org.mockito.Mockito.mock(JsonProcessingException.class));
+        when(objectMapper.writeValueAsString(event)).thenThrow(mock(JsonProcessingException.class));
 
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> adapter.saveEvent(event));
 

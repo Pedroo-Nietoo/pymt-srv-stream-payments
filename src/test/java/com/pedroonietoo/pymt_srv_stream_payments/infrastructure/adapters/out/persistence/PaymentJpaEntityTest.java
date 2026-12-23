@@ -18,10 +18,18 @@ class PaymentJpaEntityTest {
         UUID id = UUID.randomUUID();
         Instant now = Instant.now();
 
-        PaymentJpaEntity entity = new PaymentJpaEntity(
-                id, "cust-1", "idemp-1", new BigDecimal("100"), "BRL",
-                PaymentMethod.PIX, PaymentStatus.PENDING, "reason", now, now
-        );
+        PaymentJpaEntity entity = PaymentJpaEntity.builder()
+                .id(id)
+                .customerId("cust-1")
+                .idempotencyKey("idemp-1")
+                .amount(new BigDecimal("100"))
+                .currency("BRL")
+                .method(PaymentMethod.PIX)
+                .status(PaymentStatus.PENDING)
+                .failureReason("reason")
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
 
         assertEquals(id, entity.getId());
         assertEquals("cust-1", entity.getCustomerId());

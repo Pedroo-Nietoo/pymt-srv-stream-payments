@@ -43,10 +43,17 @@ class PaymentPersistenceAdapterTest {
     void shouldFindById() {
         UUID id = UUID.randomUUID();
         Instant now = Instant.now();
-        PaymentJpaEntity realEntity = new PaymentJpaEntity(
-                id, "cust-1", "idemp-key", new BigDecimal("10.00"), "BRL",
-                PaymentMethod.PIX, PaymentStatus.PENDING, null, now, now
-        );
+        PaymentJpaEntity realEntity = PaymentJpaEntity.builder()
+                .id(id)
+                .customerId("cust-1")
+                .idempotencyKey("idemp-key")
+                .amount(new BigDecimal("10.00"))
+                .currency("BRL")
+                .method(PaymentMethod.PIX)
+                .status(PaymentStatus.PENDING)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
 
         when(repository.findById(id)).thenReturn(Optional.of(realEntity));
 
@@ -60,10 +67,17 @@ class PaymentPersistenceAdapterTest {
     void shouldFindByCustomerAndIdempotencyKey() {
         UUID id = UUID.randomUUID();
         Instant now = Instant.now();
-        PaymentJpaEntity realEntity = new PaymentJpaEntity(
-                id, "cust-1", "idemp-key", new BigDecimal("10.00"), "BRL",
-                PaymentMethod.PIX, PaymentStatus.PENDING, null, now, now
-        );
+        PaymentJpaEntity realEntity = PaymentJpaEntity.builder()
+                .id(id)
+                .customerId("cust-1")
+                .idempotencyKey("idemp-key")
+                .amount(new BigDecimal("10.00"))
+                .currency("BRL")
+                .method(PaymentMethod.PIX)
+                .status(PaymentStatus.PENDING)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
 
         when(repository.findByCustomerIdAndIdempotencyKey("cust-1", "idemp-key")).thenReturn(Optional.of(realEntity));
 

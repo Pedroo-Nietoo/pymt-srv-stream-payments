@@ -11,6 +11,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,7 +48,7 @@ public class ApiErrorResponse {
     private final List<ApiSubError> subErrors;
 
     public ApiErrorResponse(HttpStatus status) {
-        this.timestamp = LocalDateTime.now();
+        this.timestamp = LocalDateTime.now(ZoneOffset.UTC);
         this.status = status;
         this.errorCode = status.value();
         this.subErrors = new ArrayList<>();
