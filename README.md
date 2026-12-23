@@ -27,6 +27,8 @@ Os guias detalhados estão em [`docs/`](docs/README.md):
 - [Fluxos de pagamento e eventos](docs/fluxos.md)
 - [Confiabilidade: outbox, inbox, locks e retries](docs/confiabilidade.md)
 - [Operação, métricas e recuperação](docs/operacao.md)
+- [SLOs, alertas e retenção](docs/slos-e-retencao.md)
+- [Runbooks operacionais](docs/runbooks.md)
 - [Testes e performance](docs/testes-e-performance.md)
 
 ## Fluxo e limites de responsabilidade
@@ -64,14 +66,14 @@ O código segue arquitetura hexagonal, separando domínio, casos de uso, portas 
 
 Todas as rotas REST da aplicação têm prefixo `/v1`.
 
-| Operação                                         | Resultado                                                                                                                                                                                                       |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /v1/payments`                              | Requer `X-Customer-Id`, `Idempotency-Key` e corpo `{ "amount": 150.00, "currency": "BRL", "method": "PIX" }`. Persiste pagamento e evento atomicamente; responde `202 Accepted`, `Location` e estado `PENDING`. |
-| `GET /v1/payments/{id}`                          | Requer `X-Customer-Id`; retorna o pagamento do cliente ou `404`.                                                                                                                                                |
-| `POST /v1/payments/{id}/cancel`                  | Requer `X-Customer-Id`; publica pedido de cancelamento e responde `202 Accepted` com estado `CANCELLATION_REQUESTED`. O cancelamento final depende do resultado do serviço de gateway.                          |
-| `POST /v1/internal/ops/outbox/{eventId}/redrive` | Requer `X-Operations-Token`; disponível somente quando redrive está habilitado. Retorna `204` ao recolocar um evento `FAILED` para publicação.                                                                  |
+| Operação | Resultado |
+| --- | --- |
+| `POST /v1/payments` | Requer `Authorization: Bearer <token>`, `X-Customer-Id`, `Idempotency-Key` e corpo `{ "amount": 150.00, "currency": "BRL", "method": "PIX" }`. Persiste pagamento e evento atomicamente; responde `202 Accepted`, `Location` e estado `PENDING`. |
+| `GET /v1/payments/{id}` | Requer `Authorization: Bearer <token>` e `X-Customer-Id`; retorna o pagamento do cliente ou `404`. |
+| `POST /v1/payments/{id}/cancel` | Requer `Authorization: Bearer <token>` e `X-Customer-Id`; publica pedido de cancelamento e responde `202 Accepted` com estado `CANCELLATION_REQUESTED`. O cancelamento final depende do resultado do serviço de gateway. |
+| `POST /v1/internal/ops/outbox/{eventId}/redrive` | Requer `X-Operations-Token`; disponível somente quando redrive está habilitado. Retorna `204` ao recolocar um evento `FAILED` para publicação, ou `401` se o token estiver ausente/inválido. |
 
-A chave de idempotência é única por cliente. Repetir a mesma chave e os mesmos dados retorna a intenção existente; reutilizá-la com outro valor, moeda ou método responde `409 Conflict`. `X-Customer-Id` é uma identidade propagada pelo BFF, não uma credencial: o MVP deve ficar atrás de uma fronteira interna confiável; não exponha diretamente esta API à internet sem autenticação e autorização.
+A chave de idempotência é única por cliente. Repetir a mesma chave e os mesmos dados retorna a intenção existente; reutilizá-la com outro valor, moeda ou método responde `409 Conflict`. As rotas `/v1/payments/**` exigem autenticação de serviço via `Authorization: Bearer <token>` (`ServiceAuthenticationFilter`, *fail-closed* em `prod`); token ausente ou inválido retorna `401 Unauthorized`. `X-Customer-Id` é a identidade do cliente propagada pelo BFF autenticado.
 
 Atualizações concorrentes usam optimistic locking (`@Version`); uma gravação baseada em estado obsoleto é rejeitada em vez de sobrescrever silenciosamente uma alteração mais recente.
 
@@ -80,6 +82,7 @@ Atualizações concorrentes usam optimistic locking (`@Version`); uma gravação
 ```bash
 curl --include --request POST http://localhost:8080/v1/payments \
   --header 'Content-Type: application/json' \
+  --header 'Authorization: Bearer local-dev-service-token' \
   --header 'X-Customer-Id: customer-demo' \
   --header 'Idempotency-Key: demo-payment-001' \
   --data '{"amount":12.34,"currency":"BRL","method":"PIX"}'
@@ -89,6 +92,7 @@ A resposta esperada é `202 Accepted`, com o identificador do pagamento e o head
 
 ```bash
 curl --include http://localhost:8080/v1/payments/{paymentId} \
+  --header 'Authorization: Bearer local-dev-service-token' \
   --header 'X-Customer-Id: customer-demo'
 ```
 
@@ -124,8 +128,7 @@ Requisitos: Java 21, Docker e Docker Compose.
 docker compose up --build
 ```
 
-Serviços locais (portas vinculadas a `127.0.0.1`): API/Swagger UI em `http://localhost:8080/swagger-ui.html`, Kafka UI em `http://localhost:8085`, Prometheus em `http://localhost:9090` e Grafana em `http://localhost:3000` (credenciais locais `admin`/`admin`). Se alguma porta padrão estiver ocupada, `POSTGRES_PORT`, `PROMETHEUS_PORT` e `GRAFANA_PORT` permitem escolher portas locais alternativas no Compose. Não reutilize credenciais de exemplo fora de um ambiente local.
-Serviços locais (portas vinculadas a `127.0.0.1`): API/Swagger UI em `http://localhost:8080/swagger-ui.html`, Kafka UI em `http://localhost:8085`, Prometheus em `http://localhost:9090`, Loki em `http://localhost:3100` e Grafana em `http://localhost:3000` (credenciais locais `admin`/`admin`). O Alloy coleta os logs do container da aplicação e os envia ao Loki. Não reutilize credenciais de exemplo fora de um ambiente local.
+Serviços locais (portas vinculadas a `127.0.0.1`): API/Swagger UI em `http://localhost:8080/swagger-ui.html`, Kafka UI em `http://localhost:8085`, Prometheus em `http://localhost:9090`, Loki em `http://localhost:3100` e Grafana em `http://localhost:3000` (credenciais locais `admin`/`admin`). O Alloy coleta os logs do container da aplicação e os envia ao Loki. Se alguma porta padrão estiver ocupada, `POSTGRES_PORT`, `PROMETHEUS_PORT` e `GRAFANA_PORT` permitem escolher portas locais alternativas no Compose. Não reutilize credenciais de exemplo fora de um ambiente local.
 
 O perfil local roda migrations Flyway e mostra detalhes de health. A imagem Docker seleciona `prod` por padrão; esse perfil exige `DB_URL`, `DB_USER`, `DB_PASSWORD` e `KAFKA_BROKERS`, e mantém management na porta `8081`. O Compose local seleciona `local` explicitamente. Verifique a porta do management e restrinja-a à rede operacional no deploy.
 
@@ -150,23 +153,27 @@ No perfil prod, o management é servido na porta `8081` e expõe health e Promet
 
 O Compose fornece valores locais de desenvolvimento. No perfil prod, configure pelo ambiente:
 
-| Variável                                           | Uso                                            |
-| -------------------------------------------------- | ---------------------------------------------- |
-| `DB_URL`, `DB_USER`, `DB_PASSWORD`                 | Conexão PostgreSQL obrigatória                 |
-| `KAFKA_BROKERS`                                    | Endereço dos brokers Kafka obrigatório         |
-| `PAYMENT_RESULT_TOPIC`                             | Sobrescreve o tópico de resultados consumido   |
-| `OUTBOX_REDRIVE_ENABLED`                           | Habilita redrive; `false` por padrão em prod   |
-| `OUTBOX_REDRIVE_TOKEN`                             | Token secreto exigido pelo endpoint de redrive |
-| `PAYMENT_API_RATE_LIMIT`                           | Limite de requisições da API por período       |
-| `PAYMENT_API_RATE_REFRESH`                         | Duração do período do rate limiter             |
-| `POSTGRES_PORT`, `PROMETHEUS_PORT`, `GRAFANA_PORT` | Portas locais alternativas do Compose          |
+| Variável | Uso |
+| --- | --- |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexão PostgreSQL obrigatória |
+| `KAFKA_BROKERS` | Endereço dos brokers Kafka obrigatório |
+| `SERVICE_AUTH_ENABLED`, `SERVICE_AUTH_TOKEN` | Autenticação Bearer em `/v1/payments/**` (`true` e *fail-closed* em `prod`) |
+| `PAYMENT_RESULT_TOPIC` | Sobrescreve o tópico de resultados consumido |
+| `OUTBOX_REDRIVE_ENABLED` | Habilita redrive; `false` por padrão em prod |
+| `OUTBOX_REDRIVE_TOKEN` | Token secreto exigido pelo endpoint de redrive |
+| `OUTBOX_POLLING_INTERVAL_MS`, `OUTBOX_BATCH_SIZE`, `OUTBOX_MAX_CONCURRENCY` | Parâmetros de polling, lote (`50`) e Virtual Threads (`10`) do relay |
+| `OUTBOX_KAFKA_TIMEOUT_SECONDS`, `OUTBOX_CLAIM_LEASE_SECONDS`, `OUTBOX_MAX_ATTEMPTS` | Timeout Kafka (`5s`), lease (`60s`) e tentativas máximas (`5` em prod) |
+| `PAYMENT_API_RATE_LIMIT` | Limite de requisições da API por período |
+| `PAYMENT_API_RATE_REFRESH` | Duração do período do rate limiter |
+| `POSTGRES_PORT`, `PROMETHEUS_PORT`, `GRAFANA_PORT` | Portas locais alternativas do Compose |
 
 Não versione segredos nem reutilize credenciais do Compose em ambientes externos.
 
 ## Métricas e saúde
 
-O Actuator expõe métricas Prometheus e liveness/readiness. Métricas próprias incluem backlog e idade do evento pendente (`payments.outbox.pending`, `payments.outbox.oldest.pending.age`), eventos `FAILED`, publicações e tentativas falhas da outbox, e mensagens entregues à DLT. O dashboard local de Grafana já acompanha essas séries; use dashboards e alertas de produção adaptados ao volume e SLOs reais.
-O Actuator expõe métricas Prometheus e liveness/readiness. O dashboard **Payments | Request Observability & Debug** combina métricas agregadas com logs individuais consultados do Loki. Cada request `/v1` tem `requestId`, método, rota, status e duração; para `POST /v1/payments`, apenas `amount`, `currency` e `method` são incluídos em `payloadSummary`. O body completo e headers de cliente, idempotência e operações não são registrados. Logs são locais, retidos por até sete dias e não existem retroativamente para requests anteriores à ativação do pipeline.
+O Actuator expõe métricas Prometheus e liveness/readiness. Métricas próprias incluem backlog (`payments.outbox.pending`, `payments.outbox.processing`), idade do evento pendente (`payments.outbox.oldest.pending.age`), duração de claim e publicação (`payments.outbox.claim.duration`, `payments.outbox.publish.duration`), tamanho do lote (`payments.outbox.batch.size`), eventos `FAILED`, publicações e tentativas falhas da outbox, além de mensagens entregues à DLT.
+
+O dashboard **Payments | Request Observability & Debug** combina métricas agregadas com logs individuais consultados do Loki. Cada request `/v1` tem `requestId`, método, rota, status e duração; para `POST /v1/payments`, apenas `amount`, `currency` e `method` são incluídos em `payloadSummary`. O body completo e headers de autenticação, cliente, idempotência e operações não são registrados. Logs são locais, retidos por até sete dias e não existem retroativamente para requests anteriores à ativação do pipeline.
 
 ## Testes e carga
 
@@ -174,7 +181,7 @@ O Actuator expõe métricas Prometheus e liveness/readiness. O dashboard **Payme
 ./mvnw test
 ```
 
-A suíte de integração usa Testcontainers (PostgreSQL e Kafka) e requer Docker; `./mvnw verify` também gera o relatório JaCoCo em `target/site/jacoco/`. Ela cobre atomicidade pagamento/outbox, escopo e concorrência de idempotência, ordenação e claim da outbox, locking otimista e consumo/deduplicação de resultado Kafka.
+A suíte de integração usa Testcontainers (PostgreSQL e Kafka) e requer Docker; `./mvnw verify` também gera o relatório JaCoCo em `target/site/jacoco/` e exige cobertura mínima de 90% (`LINE`). Ela cobre atomicidade pagamento/outbox, escopo e concorrência de idempotência, ordenação, concorrência e expiração de lease da outbox, contratos v1 de eventos Kafka, locking otimista e consumo/deduplicação de resultado Kafka.
 
 Para uma execução de carga controlada contra o ambiente local isolado, use k6:
 
@@ -182,13 +189,13 @@ Para uma execução de carga controlada contra o ambiente local isolado, use k6:
 k6 run -e BASE_URL=http://localhost:8080 -e VUS=10 -e DURATION=60s performance/k6-payment-api.js
 ```
 
-O profile local permite 100 operações por segundo por padrão para não limitar prematuramente uma execução de estudo; ajuste `PAYMENT_API_RATE_LIMIT` e `PAYMENT_API_RATE_REFRESH` no Compose conforme a carga pretendida. O script mede criação e consulta, usa uma chave de idempotência por iteração, aplica pacing configurável (`THINK_TIME`, 250 ms por padrão) e limites iniciais de erro e p95. Esses limites são referências para estudo, não SLOs de produção; não execute contra ambientes compartilhados ou externos sem autorização.
+O profile local permite 100 operações por segundo por padrão para não limitar prematuramente uma execução de estudo; ajuste `PAYMENT_API_RATE_LIMIT` e `PAYMENT_API_RATE_REFRESH` no Compose conforme a carga pretendida. O script envia `Authorization: Bearer local-dev-service-token`, mede criação e consulta, usa uma chave de idempotência por iteração, aplica pacing configurável (`THINK_TIME`, 250 ms por padrão) e valida thresholds iniciais de erro (< 1%), p95 (< 500 ms) e drenagem da outbox pós-carga (`outbox_drained == 1`). Esses limites são referências para estudo, não SLOs de produção; não execute contra ambientes compartilhados ou externos sem autorização.
 
-O script atual mede as respostas HTTP e não espera sozinho a conclusão do processamento assíncrono nem a drenagem da outbox. Acompanhe backlog, idade dos eventos e taxa de publicação no Grafana durante o teste. O resultado de carga local registrado está em [TODO.md](TODO.md); um plano de validação mais completo está em [docs/testes-e-performance.md](docs/testes-e-performance.md).
+O script valida a drenagem da outbox para o Kafka via `/actuator/prometheus`, mas não valida o processamento pelo microsserviço externo de gateway. Acompanhe backlog, idade dos eventos e taxa de publicação no Grafana durante o teste. Um plano de validação mais completo está em [docs/testes-e-performance.md](docs/testes-e-performance.md).
 
 ## CI/CD
 
-O workflow atual em `.github/workflows/cicd-sandbox.yml` compila e testa o projeto, gera cobertura JaCoCo e valida o build da imagem Docker. O SonarQube é executado no fluxo de push/PR quando configurado e pode ser selecionado manualmente no `workflow_dispatch`. O job de publicação envia a imagem ao GHCR em push para `main` ou execução manual. **O workflow não executa deploy**; o caminho antigo para Render foi removido por estar totalmente comentado. As tarefas de revisão e implantação estão em [TODO.md](TODO.md).
+O workflow atual em `.github/workflows/cicd-sandbox.yml` usa permissões de menor privilégio por job e executa em `push` para `main` / tags `v*.*.*`, `pull_request` para `main` e `workflow_dispatch`. O job `quality` executa `./mvnw verify -B` (com `jacoco:check >= 90%`), scan Trivy de vulnerabilidades em dependências (`fs`), geração de SBOM CycloneDX (`sbom.cdx.json`), build da imagem Docker e scan Trivy da imagem. O job `sonar` chama o workflow reutilizável `Pedroo-Nietoo/reusable-workflows/.github/workflows/reusable-quality-sonarcloud.yml@main` quando `vars.SONAR_PROJECT_KEY` está configurado. O job `publish` envia a imagem ao GHCR com `provenance: true`, `sbom: true` e tags por `github.sha`, semver e `latest` (apenas em `main`). **O workflow não executa deploy**.
 
 ## Estrutura do repositório
 

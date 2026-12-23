@@ -64,6 +64,10 @@ springdoc:
     enabled: false
 
 app:
+  security:
+    service-auth:
+      enabled: ${SERVICE_AUTH_ENABLED:true}
+      token: ${SERVICE_AUTH_TOKEN:}
   kafka:
     topic-prefix: "pymt-srv"
     topics:
@@ -71,11 +75,12 @@ app:
     consumer:
       max-attempts: 4
   outbox:
-    polling-interval-ms: 2000
-    batch-size: 10
-    max-attempts: 5
-    kafka-timeout-seconds: 5
-    claim-lease-seconds: 90
+    polling-interval-ms: ${OUTBOX_POLLING_INTERVAL_MS:500}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:5}
+    kafka-timeout-seconds: ${OUTBOX_KAFKA_TIMEOUT_SECONDS:5}
+    claim-lease-seconds: ${OUTBOX_CLAIM_LEASE_SECONDS:60}
+    max-concurrency: ${OUTBOX_MAX_CONCURRENCY:10}
     redrive:
       enabled: ${OUTBOX_REDRIVE_ENABLED:false}
       token: ${OUTBOX_REDRIVE_TOKEN:}

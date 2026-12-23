@@ -31,6 +31,9 @@ info:
     contact: "pedroonietoo@gmail.com"
 
 app:
+  security:
+    service-auth:
+      enabled: ${SERVICE_AUTH_ENABLED:true}
   openapi:
     title: "Payment Stream Service API"
     description: "Event-driven payment processing service built for asynchronous transaction streaming and fault-tolerant financial workflows."

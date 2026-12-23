@@ -33,6 +33,11 @@ public interface CreatePaymentDoc {
                     responseCode = "400",
                     description = "Payload inválido ou headers ausentes",
                     content = @Content
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Token de autenticação de serviço ausente ou inválido",
+                    content = @Content
             )
     })
     ResponseEntity<PaymentResponse> create(

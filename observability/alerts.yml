@@ -1,38 +1,111 @@
 groups:
-  - name: payment-service
+  - name: payment-service-outbox
     rules:
       - alert: PaymentOutboxBacklogHigh
-        expr: payments_outbox_pending > 100
+        expr: payments_outbox_pending > 500
         for: 5m
         labels:
           severity: warning
+          slo: outbox-backlog
         annotations:
           summary: Payment outbox backlog is high
-          description: The pending outbox backlog has been above 100 events for five minutes.
+          description: The pending outbox backlog has remained above 500 events for 5 minutes.
 
-      - alert: PaymentOutboxEventStale
-        expr: payments_outbox_oldest_pending_age > 60
+      - alert: PaymentOutboxBacklogCritical
+        expr: payments_outbox_pending > 2000
         for: 5m
         labels:
           severity: critical
+          slo: outbox-backlog
+        annotations:
+          summary: Payment outbox backlog is critical
+          description: The pending outbox backlog has remained above 2000 events for 5 minutes; relay capacity is saturated or downstream Kafka is degraded.
+
+      - alert: PaymentOutboxEventStale
+        expr: payments_outbox_oldest_pending_age > 60
+        for: 3m
+        labels:
+          severity: critical
+          slo: outbox-freshness
         annotations:
           summary: Payment outbox event is stale
-          description: The oldest pending payment event has not been published for over one minute.
+          description: The oldest pending payment event has not been published for over 60 seconds.
 
       - alert: PaymentOutboxEventsFailed
         expr: payments_outbox_failed > 0
         for: 1m
         labels:
           severity: critical
+          slo: outbox-delivery
         annotations:
           summary: Payment events exhausted publication retries
-          description: One or more outbox events need investigation and an explicit redrive.
+          description: One or more outbox events reached FAILED status and need investigation and an explicit redrive.
 
+      - alert: PaymentOutboxPublishLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(payments_outbox_publish_duration_seconds_bucket[5m]))) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+          slo: outbox-latency
+        annotations:
+          summary: Outbox Kafka publish p95 latency is above 1s
+          description: The 95th percentile outbox publish duration exceeded 1 second for 5 minutes.
+
+      - alert: PaymentOutboxClaimLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(payments_outbox_claim_duration_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          slo: outbox-latency
+        annotations:
+          summary: Outbox PostgreSQL claim p95 latency is above 500ms
+          description: The 95th percentile outbox claim duration exceeded 500ms for 5 minutes; check PostgreSQL load and table bloat.
+
+      - alert: PaymentOutboxPublishFailureRateHigh
+        expr: >
+          (sum(rate(payments_outbox_failed_attempts_total[5m]))
+          / clamp_min(sum(rate(payments_outbox_published_total[5m])) + sum(rate(payments_outbox_failed_attempts_total[5m])), 0.001)) > 0.05
+          and sum(rate(payments_outbox_failed_attempts_total[5m])) > 0
+        for: 3m
+        labels:
+          severity: critical
+          slo: outbox-delivery
+        annotations:
+          summary: Outbox publish failure rate is above 5%
+          description: More than 5% of outbox publication attempts are failing over the last 5 minutes.
+
+  - name: payment-service-kafka
+    rules:
       - alert: PaymentKafkaDeadLetterMessages
         expr: increase(payments_kafka_dlt_messages_total[5m]) > 0
         for: 0m
         labels:
           severity: critical
+          slo: kafka-consumption
         annotations:
           summary: Payment result events reached the DLT
           description: Inspect the dead-letter topic and consumer logs before replaying the event.
+
+  - name: payment-service-api-slo
+    rules:
+      - alert: PaymentApiHighErrorRate
+        expr: >
+          (sum(rate(http_server_requests_seconds_count{job="payment-service",uri=~"/v1/payments.*",status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_server_requests_seconds_count{job="payment-service",uri=~"/v1/payments.*"}[5m])), 0.001)) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          slo: api-availability
+        annotations:
+          summary: Payment API 5xx error rate is above 1%
+          description: More than 1% of /v1/payments requests returned HTTP 5xx over the last 5 minutes.
+
+      - alert: PaymentApiHighLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="payment-service",uri=~"/v1/payments.*"}[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          slo: api-latency
+        annotations:
+          summary: Payment API p95 latency is above 500ms
+          description: The 95th percentile HTTP latency on /v1/payments exceeded 500ms for 5 minutes.

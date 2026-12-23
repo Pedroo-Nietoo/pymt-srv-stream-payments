@@ -249,11 +249,11 @@
               },
               {
                 "color": "yellow",
-                "value": 20
+                "value": 100
               },
               {
                 "color": "red",
-                "value": 100
+                "value": 500
               }
             ]
           }
@@ -674,9 +674,14 @@
           "refId": "A"
         },
         {
+          "expr": "payments_outbox_processing",
+          "legendFormat": "processing",
+          "refId": "B"
+        },
+        {
           "expr": "payments_outbox_failed",
           "legendFormat": "failed",
-          "refId": "B"
+          "refId": "C"
         }
       ],
       "fieldConfig": {
@@ -727,21 +732,21 @@
     {
       "id": 15,
       "type": "timeseries",
-      "title": "Publicações e falhas do relay",
-      "description": "Taxas por minuto calculadas sobre os contadores do relay.",
+      "title": "Throughput e falhas do relay",
+      "description": "Taxa de publicação por segundo (throughput) e tentativas com falha do relay.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "targets": [
         {
-          "expr": "rate(payments_outbox_published_total[5m]) * 60",
-          "legendFormat": "publicados/min",
+          "expr": "rate(payments_outbox_published_total[1m])",
+          "legendFormat": "publicados/s",
           "refId": "A"
         },
         {
-          "expr": "rate(payments_outbox_failed_attempts_total[5m]) * 60",
-          "legendFormat": "tentativas falhas/min",
+          "expr": "rate(payments_outbox_failed_attempts_total[1m])",
+          "legendFormat": "tentativas falhas/s",
           "refId": "B"
         }
       ],
@@ -764,7 +769,7 @@
               "group": "A"
             },
             "axisPlacement": "auto",
-            "axisLabel": "eventos/min",
+            "axisLabel": "eventos/s",
             "axisColorMode": "text"
           }
         },
@@ -863,6 +868,221 @@
       }
     },
     {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Latência de Claim & Publicação (p50 / p95)",
+      "description": "Percentis de duração de claim no PostgreSQL e publicação no Kafka.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(payments_outbox_claim_duration_seconds_bucket[5m])))",
+          "legendFormat": "claim p50",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(payments_outbox_claim_duration_seconds_bucket[5m])))",
+          "legendFormat": "claim p95",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(payments_outbox_publish_duration_seconds_bucket[5m])))",
+          "legendFormat": "publish p50",
+          "refId": "C"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(payments_outbox_publish_duration_seconds_bucket[5m])))",
+          "legendFormat": "publish p95",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "s",
+          "decimals": 3,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisPlacement": "auto",
+            "axisLabel": "segundos",
+            "axisColorMode": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 47
+      }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Tamanho do lote (Batch Size)",
+      "description": "Média e máximo de eventos por lote processado pelo relay.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "rate(payments_outbox_batch_size_sum[5m]) / clamp_min(rate(payments_outbox_batch_size_count[5m]), 0.001)",
+          "legendFormat": "média por lote",
+          "refId": "A"
+        },
+        {
+          "expr": "payments_outbox_batch_size_max",
+          "legendFormat": "máximo observado",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisPlacement": "auto",
+            "axisLabel": "eventos/lote",
+            "axisColorMode": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 47
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "SLO · Taxa de erro API 5xx & Relay",
+      "description": "Percentual de respostas 5xx na API (SLO < 1%) e taxa de falha no relay (SLO < 5%).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "100 * sum(rate(http_server_requests_seconds_count{job=\"payment-service\",uri=~\"/v1/payments.*\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"payment-service\",uri=~\"/v1/payments.*\"}[5m])), 0.001)",
+          "legendFormat": "API 5xx %",
+          "refId": "A"
+        },
+        {
+          "expr": "100 * sum(rate(payments_outbox_failed_attempts_total[5m])) / clamp_min(sum(rate(payments_outbox_published_total[5m])) + sum(rate(payments_outbox_failed_attempts_total[5m])), 0.001)",
+          "legendFormat": "Relay falha %",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "percent",
+          "min": 0,
+          "decimals": 2,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisPlacement": "auto",
+            "axisLabel": "%",
+            "axisColorMode": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 47
+      }
+    },
+    {
       "id": 26,
       "type": "logs",
       "title": "Logs Outbox & Kafka · publicações e falhas",
@@ -892,7 +1112,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 55
       }
     },
     {
@@ -904,7 +1124,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 63
       },
       "panels": []
     },
@@ -970,7 +1190,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 56
+        "y": 64
       }
     },
     {
@@ -1047,7 +1267,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 56
+        "y": 64
       }
     },
     {
@@ -1123,7 +1343,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 56
+        "y": 64
       }
     },
     {

@@ -69,6 +69,10 @@ logging:
     org.apache.kafka.clients.Metadata: ERROR
 
 app:
+  security:
+    service-auth:
+      enabled: ${SERVICE_AUTH_ENABLED:true}
+      token: ${SERVICE_AUTH_TOKEN:local-dev-service-token}
   kafka:
     topic-prefix: "pymt-srv"
     topics:
@@ -76,11 +80,12 @@ app:
     consumer:
       max-attempts: 4
   outbox:
-    polling-interval-ms: 1000
-    batch-size: 10
+    polling-interval-ms: ${OUTBOX_POLLING_INTERVAL_MS:500}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
     max-attempts: 3
-    kafka-timeout-seconds: 5
-    claim-lease-seconds: 90
+    kafka-timeout-seconds: ${OUTBOX_KAFKA_TIMEOUT_SECONDS:5}
+    claim-lease-seconds: ${OUTBOX_CLAIM_LEASE_SECONDS:60}
+    max-concurrency: ${OUTBOX_MAX_CONCURRENCY:10}
     redrive:
       enabled: true
       token: ${OUTBOX_REDRIVE_TOKEN:local-dev-redrive-token}

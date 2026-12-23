@@ -8,6 +8,8 @@ Esta documentação explica a arquitetura atual do `pymt-srv-stream-payments`, s
 - [Fluxos de pagamento e eventos](fluxos.md): criação, cancelamento e aplicação de resultados Kafka.
 - [Confiabilidade](confiabilidade.md): transactional outbox, inbox, deduplicação, lease, locks, retry e DLT.
 - [Operação](operacao.md): ambiente local, métricas, alertas, diagnóstico e redrive.
+- [SLOs, alertas e retenção](slos-e-retencao.md): alvos por ambiente, escalonamento, retenção Kafka e expurgo de outbox/inbox.
+- [Runbooks operacionais](runbooks.md): procedimentos para PostgreSQL, Kafka, backlog, `FAILED`, DLT/replay e rollback.
 - [Testes e performance](testes-e-performance.md): cobertura existente, execução dos testes e limites do teste k6.
 
 ## Como ler

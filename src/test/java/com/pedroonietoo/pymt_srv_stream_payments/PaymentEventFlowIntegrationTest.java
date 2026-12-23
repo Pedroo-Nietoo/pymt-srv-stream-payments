@@ -174,6 +174,30 @@ class PaymentEventFlowIntegrationTest {
     }
 
     @Test
+    void shouldReclaimOutboxEventAfterClaimLeaseExpires() {
+        createPaymentUseCase.execute(createInput("cust-a", "expired-lease-key", "10.00"));
+
+        var firstClaim = outboxClaimService.claimAvailable();
+        assertEquals(1, firstClaim.size());
+        var claimedEvent = firstClaim.getFirst();
+        assertEquals(OutboxStatus.PROCESSING, claimedEvent.getStatus());
+        assertEquals(0, outboxClaimService.claimAvailable().size());
+
+        java.time.Instant expiredAt = java.time.Instant.now().minusSeconds(10);
+        jdbcTemplate.update(
+                "UPDATE outbox_events SET claim_expires_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(expiredAt),
+                claimedEvent.getId()
+        );
+
+        var reclaimed = outboxClaimService.claimAvailable();
+        assertEquals(1, reclaimed.size());
+        assertEquals(claimedEvent.getId(), reclaimed.getFirst().getId());
+        assertEquals(OutboxStatus.PROCESSING, reclaimed.getFirst().getStatus());
+        assertTrue(reclaimed.getFirst().getClaimExpiresAt().isAfter(java.time.Instant.now()));
+    }
+
+    @Test
     void shouldPreserveEventOrderWithinTheSamePaymentAggregate() {
         Payment payment = createPaymentUseCase.execute(createInput("cust-a", "ordered-key", "10.00"));
         cancelPaymentUseCase.execute(payment.getId(), "cust-a");

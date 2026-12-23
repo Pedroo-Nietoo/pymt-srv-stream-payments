@@ -15,48 +15,44 @@ docker compose up --build
 | Prometheus       | `http://localhost:9090`                 |
 | Loki             | `http://localhost:3100`                 |
 | Grafana          | `http://localhost:3000`                 |
-O dashboard provisionado é **Payments | Request Observability & Debug**. Ele organiza logs individuais primeiro e usa Prometheus para sinais agregados:
 
 O Grafana local usa credenciais de exemplo `admin`/`admin`; elas são apenas para desenvolvimento e não devem ser reutilizadas fora dele. As portas são publicadas em `127.0.0.1` pelo Compose.
 
 ## Dashboard e métricas
 
-O dashboard provisionado é **Payment service operations**. Ele mostra:
+O dashboard provisionado é **Payments | Request Observability & Debug**. Ele organiza logs individuais primeiro e usa Prometheus para sinais agregados:
 
-| Painel                      | O que indica                                             |
 | Área/painel | O que indica |
-|---|---|
-| Requests e resumo do payload | Uma linha por request com método, rota, status, duração, requestId, recurso e payloadSummary permitido |
-| Application warnings e errors | Logs WARN/ERROR do container da aplicação |
+| --- | --- |
+| Requests e resumo do payload | Uma linha por request com método, rota, status, duração, requestId, recurso e `payloadSummary` permitido |
+| Application warnings e errors | Logs `WARN`/`ERROR` do container da aplicação |
 | Requests no intervalo | Contagem dos logs Loki no período selecionado |
 | HTTP 5xx e latência | Erros HTTP e histogramas p50/p95, quando há amostras suficientes |
 | Requests agregados por método/rota/status | Contadores Prometheus acumulados desde o boot |
-| Outbox/Kafka e recursos | Backlog, falhas, DLT, CPU, heap e pool Hikari |
+| Outbox/Kafka e recursos | Backlog (`pending`, `processing`, `failed`), idade, throughput (`eventos/s`), DLT, CPU, heap e pool Hikari |
+| Latência de Claim & Publicação (p50 / p95) | Histogramas de `payments_outbox_claim_duration_seconds` e `payments_outbox_publish_duration_seconds` |
+| Tamanho do lote (Batch Size) | Média e máximo de `payments_outbox_batch_size` |
+| SLO · Taxa de erro API 5xx & Relay | Percentual de erro `5xx` da API e percentual de falha do relay |
 
-Gauge como `payments_outbox_pending` representa o valor atual. Counter como `payments_outbox_published_total` e `payments_kafka_dlt_messages_total` é cumulativo desde o início do processo/coleta; use `rate` ou `increase` para observar variações em uma janela.
+Gauges como `payments_outbox_pending` e `payments_outbox_processing` representam valores atuais. Counters como `payments_outbox_published_total`, `payments_outbox_failed_attempts_total` e `payments_kafka_dlt_messages_total` são cumulativos desde o início do processo; use `rate` ou `increase` para observar variações em uma janela.
 
 O painel da DLT não mostra o conteúdo nem o tamanho atual do tópico. Ele mostra quantas mensagens o handler registrou como entregues à DLT. Para inspecionar payload, headers e offsets, consulte o tópico `.dlt` pela Kafka UI e correlacione com os logs.
 
 ### Requisições individuais
-### Requisições individuais
 
-O Alloy lê os logs estruturados do container `app` e os envia ao Loki. Cada request `/v1` recebe um `X-Request-ID` na resposta e registra método, rota, status, duração e `Location`. Para `POST /v1/payments`, somente `amount`, `currency` e `method` entram no `payloadSummary`; o body completo e os headers `X-Customer-Id`, `Idempotency-Key` e `X-Operations-Token` não são registrados.
-Use o intervalo de tempo do dashboard para localizar chamadas. A linha já mostra método, rota, status, duração, payload resumo, `requestId` e `Location`; expanda para ver os campos JSON completos. Pesquise pelo `requestId` em Loki para correlacionar eventos. Logs anteriores à ativação do pipeline não podem ser reconstruídos; Loki local retém até sete dias. Alloy coleta apenas o container da aplicação, não os headers HTTP, dados do PostgreSQL ou mensagens Kafka.
+O Alloy lê os logs estruturados do container `app` e os envia ao Loki. Cada request `/v1` recebe um `X-Request-ID` na resposta e registra método, rota, status, duração e `Location`. Para `POST /v1/payments`, somente `amount`, `currency` e `method` entram no `payloadSummary`; o body completo e os headers `Authorization`, `X-Customer-Id`, `Idempotency-Key` e `X-Operations-Token` não são registrados.
 
-Use o intervalo de tempo do dashboard para localizar chamadas. Expanda uma linha para inspecionar os campos JSON e copie o `requestId` para correlação. Logs anteriores à ativação do Loki não podem ser reconstruídos; o backend local retém até sete dias.
+Use o intervalo de tempo do dashboard para localizar chamadas. Expanda uma linha para inspecionar os campos JSON e copie o `requestId` para correlação no Loki. Logs anteriores à ativação do pipeline não podem ser reconstruídos; o Loki local retém até sete dias. Alloy coleta apenas o container da aplicação, não os dados do PostgreSQL ou mensagens Kafka.
 
 ## Alertas versionados
 
-As regras em `observability/alerts.yml` incluem:
+As regras em `observability/alerts.yml` estão organizadas em três grupos:
 
-| Alerta                           | Condição                                               |
-| -------------------------------- | ------------------------------------------------------ |
-| `PaymentOutboxBacklogHigh`       | Mais de 100 eventos pendentes por 5 minutos            |
-| `PaymentOutboxEventStale`        | Evento pendente mais antigo acima de 60s por 5 minutos |
-| `PaymentOutboxEventsFailed`      | Pelo menos um evento `FAILED` por 1 minuto             |
-| `PaymentKafkaDeadLetterMessages` | Aumento do contador DLT nos últimos 5 minutos          |
+- **`payment-service-outbox`:** `PaymentOutboxBacklogHigh` (`> 500` por 5m), `PaymentOutboxBacklogCritical` (`> 2000` por 5m), `PaymentOutboxEventStale` (`> 60s` por 3m), `PaymentOutboxEventsFailed` (`> 0` por 1m), `PaymentOutboxPublishLatencyHigh` (p95 `> 1.0s` por 5m), `PaymentOutboxClaimLatencyHigh` (p95 `> 0.5s` por 5m) e `PaymentOutboxPublishFailureRateHigh` (`> 5%` por 3m).
+- **`payment-service-kafka`:** `PaymentKafkaDeadLetterMessages` (`increase(payments_kafka_dlt_messages_total[5m]) > 0`).
+- **`payment-service-api-slo`:** `PaymentApiHighErrorRate` (`5xx > 1%` por 5m) e `PaymentApiHighLatency` (p95 `> 500ms` por 5m).
 
-Os limites são valores iniciais do projeto, não SLOs universais. Antes de produção, alinhe-os ao volume, latência aceitável, plantão e destinos de notificação.
+Veja os SLOs por ambiente, destinos de escalonamento e políticas de retenção em [SLOs, alertas e retenção](slos-e-retencao.md), e os procedimentos de resposta a incidentes em [Runbooks operacionais](runbooks.md).
 
 ## Diagnóstico por tipo de falha
 
@@ -79,10 +75,10 @@ O endpoint de redrive da outbox não é um replay da DLT. O projeto registra a m
 
 ## Segurança e limites de exposição
 
-- `X-Customer-Id` é identidade propagada pelo BFF e não autentica quem chama a API.
-- O endpoint de redrive pode provocar republicação e efeitos em consumidores downstream; restrinja sua rede e proteja o token.
-- O perfil prod usa variáveis externas para banco e Kafka e desabilita redrive por padrão.
-- Restrinja a porta de management (`8081`) à rede operacional e exponha apenas os endpoints necessários.
+- O acesso a `/v1/payments/**` exige `Authorization: Bearer <token>` validado por `ServiceAuthenticationFilter` (comparação em tempo constante). Em `prod`, `SERVICE_AUTH_ENABLED=true` é *fail-closed* se `SERVICE_AUTH_TOKEN` estiver vazio; em `local`, há fallback `local-dev-service-token`. Token ausente ou inválido retorna `401 Unauthorized` e registra `event=http.server.auth.failed`.
+- `X-Customer-Id` é uma identidade do cliente propagada pelo BFF autenticado.
+- O endpoint de redrive (`POST /v1/internal/ops/outbox/{eventId}/redrive`) exige `X-Operations-Token` (`OUTBOX_REDRIVE_TOKEN`), retornando `401 Unauthorized` para token ausente ou inválido, e fica desabilitado por padrão em `prod` (`OUTBOX_REDRIVE_ENABLED=false`).
+- A porta de management (`8081` em `prod`) expõe apenas `health` e `prometheus` com `show-details: never` e deve permanecer restrita à rede interna/VPC.
 - Não exponha API e ferramentas locais de observabilidade diretamente à internet sem controles de autenticação e autorização apropriados.
 
 ## Referências

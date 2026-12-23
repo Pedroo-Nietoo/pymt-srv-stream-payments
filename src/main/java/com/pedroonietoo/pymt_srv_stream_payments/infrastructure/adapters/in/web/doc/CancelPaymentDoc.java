@@ -19,6 +19,7 @@ public interface CancelPaymentDoc {
     @Operation(summary = "Solicitar cancelamento", description = "Registra uma solicitação assíncrona de cancelamento.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "202", description = "Solicitação de cancelamento aceita"),
+            @ApiResponse(responseCode = "401", description = "Token de autenticação de serviço ausente ou inválido"),
             @ApiResponse(responseCode = "404", description = "Pagamento não encontrado"),
             @ApiResponse(responseCode = "422", description = "Transição de status inválida (Ex: Pagamento não está PENDING)")
     })

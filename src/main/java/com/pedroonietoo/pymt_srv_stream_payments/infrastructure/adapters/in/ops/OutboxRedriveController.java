@@ -1,6 +1,8 @@
 package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.ops;
 
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.messaging.OutboxRedriveService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,8 @@ import java.util.UUID;
 @ConditionalOnProperty(name = "app.outbox.redrive.enabled", havingValue = "true")
 public class OutboxRedriveController implements OutboxRedriveDoc {
 
+    private static final Logger log = LoggerFactory.getLogger(OutboxRedriveController.class);
+
     private final OutboxRedriveService redriveService;
     private final String expectedToken;
 
@@ -37,13 +41,21 @@ public class OutboxRedriveController implements OutboxRedriveDoc {
     @Override
     public ResponseEntity<Void> redrive(
             @PathVariable UUID eventId,
-            @RequestHeader("X-Operations-Token") String providedToken) {
-        if (!MessageDigest.isEqual(
+            @RequestHeader(value = "X-Operations-Token", required = false) String providedToken) {
+        if (providedToken == null || !MessageDigest.isEqual(
                 expectedToken.getBytes(StandardCharsets.UTF_8),
                 providedToken.getBytes(StandardCharsets.UTF_8))) {
+            log.atWarn()
+                    .addKeyValue("event", "ops.outbox.redrive.unauthorized")
+                    .addKeyValue("eventId", eventId)
+                    .log("Rejected unauthorized outbox redrive attempt");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
+        log.atInfo()
+                .addKeyValue("event", "ops.outbox.redrive.authorized")
+                .addKeyValue("eventId", eventId)
+                .log("Authorized outbox redrive request");
         redriveService.redrive(eventId);
         return ResponseEntity.noContent().build();
     }

@@ -29,6 +29,11 @@ public interface GetPaymentDoc {
                     content = @Content(schema = @Schema(implementation = PaymentResponse.class))
             ),
             @ApiResponse(
+                    responseCode = "401",
+                    description = "Token de autenticação de serviço ausente ou inválido",
+                    content = @Content
+            ),
+            @ApiResponse(
                     responseCode = "404",
                     description = "Pagamento não encontrado",
                     content = @Content

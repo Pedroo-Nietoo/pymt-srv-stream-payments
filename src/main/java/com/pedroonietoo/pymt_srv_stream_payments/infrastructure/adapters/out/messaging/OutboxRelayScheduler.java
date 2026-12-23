@@ -1,11 +1,7 @@
 package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.messaging;
 
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.OutboxEventJpaEntity;
-import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.OutboxStatus;
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.SpringDataOutboxRepository;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +13,15 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -32,52 +36,99 @@ public class OutboxRelayScheduler {
     private final String topicPrefix;
     private final int maxAttempts;
     private final long kafkaTimeoutSeconds;
-    private final Counter publishedEvents;
-    private final Counter failedAttempts;
+    private final int maxConcurrency;
+    private final OutboxMetrics outboxMetrics;
 
     public OutboxRelayScheduler(
             OutboxClaimService outboxClaimService,
             SpringDataOutboxRepository outboxRepository,
             KafkaTemplate<String, String> kafkaTemplate,
-            MeterRegistry meterRegistry,
+            OutboxMetrics outboxMetrics,
             @Value("${app.kafka.topic-prefix:pymt-srv}") String topicPrefix,
             @Value("${app.outbox.max-attempts:3}") int maxAttempts,
-            @Value("${app.outbox.kafka-timeout-seconds:5}") long kafkaTimeoutSeconds
+            @Value("${app.outbox.kafka-timeout-seconds:5}") long kafkaTimeoutSeconds,
+            @Value("${app.outbox.max-concurrency:10}") int maxConcurrency
     ) {
+        if (maxConcurrency < 1) {
+            throw new IllegalArgumentException("app.outbox.max-concurrency must be at least 1");
+        }
         this.outboxClaimService = outboxClaimService;
         this.outboxRepository = outboxRepository;
         this.kafkaTemplate = kafkaTemplate;
+        this.outboxMetrics = outboxMetrics;
         this.topicPrefix = topicPrefix;
         this.maxAttempts = maxAttempts;
         this.kafkaTimeoutSeconds = kafkaTimeoutSeconds;
-        this.publishedEvents = Counter.builder("payments.outbox.published").register(meterRegistry);
-        this.failedAttempts = Counter.builder("payments.outbox.failed.attempts").register(meterRegistry);
-        Gauge.builder("payments.outbox.pending", outboxRepository, repository ->
-                        repository.countByStatus(OutboxStatus.PENDING))
-                .register(meterRegistry);
-        Gauge.builder("payments.outbox.failed", outboxRepository, repository ->
-                        repository.countByStatus(OutboxStatus.FAILED))
-                .register(meterRegistry);
-        Gauge.builder("payments.outbox.oldest.pending.age", outboxRepository, repository ->
-                        repository.findFirstByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING)
-                                .map(event -> Math.max(0, java.time.Duration.between(
-                                        event.getCreatedAt(), java.time.Instant.now()).toSeconds()))
-                                .orElse(0L))
-                .register(meterRegistry);
+        this.maxConcurrency = maxConcurrency;
     }
 
-    @Scheduled(fixedDelayString = "${app.outbox.polling-interval-ms:1000}")
+    @Scheduled(fixedDelayString = "${app.outbox.polling-interval-ms:500}")
     public void processPendingEvents() {
+        long claimStartNanos = System.nanoTime();
         List<OutboxEventJpaEntity> claimedEvents = outboxClaimService.claimAvailable();
+        outboxMetrics.recordClaimDuration(System.nanoTime() - claimStartNanos);
         if (claimedEvents.isEmpty()) {
             return;
         }
 
+        outboxMetrics.recordBatchSize(claimedEvents.size());
         log.debug("Claimed {} outbox event(s) to publish", claimedEvents.size());
-        claimedEvents.forEach(this::publishSingleEvent);
+        Map<String, List<OutboxEventJpaEntity>> eventsByAggregate = groupByAggregate(claimedEvents);
+
+        if (eventsByAggregate.size() == 1 || maxConcurrency == 1) {
+            eventsByAggregate.values().forEach(this::publishAggregateEvents);
+            return;
+        }
+
+        Semaphore concurrencyLimiter = new Semaphore(maxConcurrency);
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<?>> futures = new ArrayList<>(eventsByAggregate.size());
+            for (List<OutboxEventJpaEntity> aggregateEvents : eventsByAggregate.values()) {
+                futures.add(executor.submit(() -> {
+                    concurrencyLimiter.acquireUninterruptibly();
+                    try {
+                        publishAggregateEvents(aggregateEvents);
+                    } finally {
+                        concurrencyLimiter.release();
+                    }
+                }));
+            }
+            awaitAll(futures);
+        }
     }
 
-    private void publishSingleEvent(OutboxEventJpaEntity event) {
+    private Map<String, List<OutboxEventJpaEntity>> groupByAggregate(List<OutboxEventJpaEntity> claimedEvents) {
+        Map<String, List<OutboxEventJpaEntity>> grouped = new LinkedHashMap<>();
+        for (OutboxEventJpaEntity event : claimedEvents) {
+            String key = event.getAggregateType() + ":" + event.getAggregateId();
+            grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(event);
+        }
+        return grouped;
+    }
+
+    private void publishAggregateEvents(List<OutboxEventJpaEntity> aggregateEvents) {
+        for (OutboxEventJpaEntity event : aggregateEvents) {
+            if (!publishSingleEvent(event)) {
+                break;
+            }
+        }
+    }
+
+    private void awaitAll(List<Future<?>> futures) {
+        for (Future<?> future : futures) {
+            try {
+                future.get();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                log.warn("Interrupted while waiting for outbox relay batch completion", exception);
+                return;
+            } catch (ExecutionException exception) {
+                log.error("Unexpected error during concurrent outbox publish", exception.getCause());
+            }
+        }
+    }
+
+    private boolean publishSingleEvent(OutboxEventJpaEntity event) {
         String topic = buildTopicName(event.getAggregateType());
         String requestId = event.getRequestId();
         boolean hasRequestId = requestId != null && !requestId.isBlank();
@@ -86,6 +137,7 @@ public class OutboxRelayScheduler {
             MDC.put("requestId", requestId);
         }
 
+        long publishStartNanos = System.nanoTime();
         try {
             if (hasRequestId) {
                 ProducerRecord<String, String> record = new ProducerRecord<>(
@@ -99,17 +151,21 @@ public class OutboxRelayScheduler {
 
             event.markAsProcessed();
             outboxRepository.save(event);
-            publishedEvents.increment();
+            outboxMetrics.incrementPublished();
+            outboxMetrics.recordPublishDuration(System.nanoTime() - publishStartNanos, true);
 
             log.info("Outbox event published: id={}, topic={}, key={}, type={}",
                     event.getId(), topic, event.getAggregateId(), event.getEventType());
+            return true;
         } catch (Exception exception) {
             event.registerFailedAttempt(maxAttempts, exception.toString());
             outboxRepository.save(event);
-            failedAttempts.increment();
+            outboxMetrics.incrementFailedAttempt();
+            outboxMetrics.recordPublishDuration(System.nanoTime() - publishStartNanos, false);
 
             log.error("Outbox publish failed: id={}, attempt={}/{}, status={}",
                     event.getId(), event.getAttempts(), maxAttempts, event.getStatus(), exception);
+            return false;
         } finally {
             if (hasRequestId) {
                 MDC.remove("requestId");

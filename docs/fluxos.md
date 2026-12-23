@@ -130,7 +130,9 @@ Envelope simplificado:
 }
 ```
 
-`aggregateId` também é usado como chave Kafka. O produtor e os consumidores devem manter compatibilidade de schema; mudanças incompatíveis precisam de nova versão e testes de contrato.
+`aggregateId` também é usado como chave Kafka. O `ObjectMapper` configurado em `JacksonConfig` desabilita `FAIL_ON_UNKNOWN_PROPERTIES` para preservar *forward compatibility* com novos campos opcionais adicionados pelos produtores, mantendo rejeição de `schemaVersion` não suportada (`!= 1`).
+
+Os contratos v1 de `PAYMENT_INITIATED`, `PAYMENT_CANCELLATION_REQUESTED` e `PAYMENT_STATUS_CHANGED` (incluindo campos opcionais, campos desconhecidos e rejeição de versões incompatíveis) são validados em `KafkaEventSchemaContractTest` e `PaymentResultKafkaConsumerContractTest`.
 
 ## Garantia de entrega
 

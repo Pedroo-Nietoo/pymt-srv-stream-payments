@@ -54,7 +54,9 @@ flowchart LR
 
 O lease é um mecanismo de recuperação para uma reserva abandonada, por exemplo, se o processo cair. Ele não detecta se o relay antigo morreu e não o interrompe. Se o lease vencer enquanto aquele relay ainda está ativo, outro relay pode tentar publicar o evento; por isso, duplicatas são possíveis.
 
-Configuração observada nos perfis local e prod: polling de 1s/2s, lote de 10 eventos, timeout individual Kafka de 5s e lease de 90s. O relay envia o lote sequencialmente; com 10 envios que atinjam o timeout, a espera configurada pode chegar a cerca de 50s, além do tempo de banco e overhead. Esses valores precisam ser reavaliados juntos se tamanho do lote, timeout ou paralelismo mudar.
+O relay envia grupos de agregados distintos em paralelo usando Java 21 Virtual Threads limitadas por um `Semaphore(maxConcurrency)`. Para não violar a ordem por pagamento, a consulta SQL garante no máximo um evento não-`PROCESSED` por `(aggregate_type, aggregate_id)` no lote, e o `OutboxRelayScheduler` agrupa os eventos por `aggregateType:aggregateId`, processando cada grupo sequencialmente (interrompendo o grupo se houver falha).
+
+Configuração atual nos perfis `local` e `prod`: polling de `500 ms` (`OUTBOX_POLLING_INTERVAL_MS`), lote de `50` eventos (`OUTBOX_BATCH_SIZE`), concorrência máxima de `10` (`OUTBOX_MAX_CONCURRENCY`), timeout individual Kafka de `5s` (`OUTBOX_KAFKA_TIMEOUT_SECONDS`) e lease de `60s` (`OUTBOX_CLAIM_LEASE_SECONDS`). No pior caso de lote (`50 / 10 * 5s = 25s`), o tempo fica abaixo do lease de `60s`. Esses valores precisam ser reavaliados juntos se tamanho do lote, timeout ou paralelismo mudarem.
 
 ## Inbox e deduplicação
 
@@ -107,9 +109,10 @@ Na criação de pagamento, `Idempotency-Key` é escopada por cliente. Repetir a 
 
 ## Testes que demonstram os mecanismos
 
-- [Teste de fluxo com PostgreSQL e Kafka](../src/test/java/com/pedroonietoo/pymt_srv_stream_payments/PaymentEventFlowIntegrationTest.java): claim, ordem por agregado, lock otimista e consumo/deduplicação. O cenário de lease verifica que um segundo claim imediato não recebe o evento; ele não avança o relógio para testar a retomada depois do vencimento.
+- [Teste de fluxo com PostgreSQL e Kafka](../src/test/java/com/pedroonietoo/pymt_srv_stream_payments/PaymentEventFlowIntegrationTest.java): claim, expiração e retomada do lease (`shouldReclaimOutboxEventAfterClaimLeaseExpires`), ordem por agregado, lock otimista e consumo/deduplicação.
+- [Testes do scheduler e concorrência da outbox](../src/test/java/com/pedroonietoo/pymt_srv_stream_payments/infrastructure/adapters/out/messaging/OutboxRelaySchedulerTest.java) e [Testes de claim](../src/test/java/com/pedroonietoo/pymt_srv_stream_payments/infrastructure/adapters/out/persistence/outbox/OutboxClaimServiceTest.java): concorrência limitada, parada em falha por agregado e expiração de lease.
 - [Testes do caso de uso de resultado](../src/test/java/com/pedroonietoo/pymt_srv_stream_payments/application/usecases/ApplyPaymentStatusServiceTest.java): evento duplicado, evento não suportado e falha que permite retry.
 - [Teste da entidade de outbox](../src/test/java/com/pedroonietoo/pymt_srv_stream_payments/infrastructure/adapters/out/persistence/outbox/OutboxEventJpaEntityTest.java): claim, liberação do claim após falha de publicação, limite de tentativas e redrive.
-- [Testes do redrive operacional](../src/test/java/com/pedroonietoo/pymt_srv_stream_payments/infrastructure/adapters/in/ops/OutboxRedriveControllerTest.java): token válido e inválido.
+- [Testes do redrive operacional](../src/test/java/com/pedroonietoo/pymt_srv_stream_payments/infrastructure/adapters/in/ops/OutboxRedriveControllerTest.java): token válido (`204`), ausente (`401`) e inválido (`401`).
 
 Veja [Testes e performance](testes-e-performance.md) para comandos e limites de validação.

@@ -45,4 +45,14 @@ class OutboxRedriveControllerTest {
         assertEquals(401, response.getStatusCode().value());
         verify(redriveService, never()).redrive(org.mockito.ArgumentMatchers.any());
     }
+
+    @Test
+    void shouldRejectMissingOperationsToken() {
+        var controller = new OutboxRedriveController(redriveService, "secret");
+
+        var response = controller.redrive(UUID.randomUUID(), null);
+
+        assertEquals(401, response.getStatusCode().value());
+        verify(redriveService, never()).redrive(org.mockito.ArgumentMatchers.any());
+    }
 }

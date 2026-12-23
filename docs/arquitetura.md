@@ -28,6 +28,7 @@ O código segue arquitetura hexagonal: adaptadores de entrada chamam casos de us
 ```mermaid
 flowchart TB
     subgraph Inbound[Adaptadores de entrada]
+        AuthFilter[ServiceAuthenticationFilter<br/>Bearer token]
         REST[Controllers REST]
         KafkaConsumer[Kafka result consumer]
         Ops[Outbox redrive controller]
@@ -45,6 +46,7 @@ flowchart TB
         Relay[Outbox relay / Kafka producer]
     end
 
+    AuthFilter --> REST
     REST --> PortsIn
     KafkaConsumer --> PortsIn
     Ops --> RedriveSvc[Outbox redrive service]
@@ -92,7 +94,7 @@ O serviço publica `PAYMENT_INITIATED` e `PAYMENT_CANCELLATION_REQUESTED` no tó
 - Este repositório não implementa a chamada ao provedor de pagamentos.
 - A publicação e o consumo são tratados como *at-least-once*; não há garantia de *exactly-once* envolvendo PostgreSQL, Kafka e gateway.
 - Cada consumidor externo deve aplicar idempotência para efeitos que não podem se repetir.
-- `X-Customer-Id` é uma identidade propagada pelo BFF, não uma credencial validada pelo serviço. A API deve permanecer atrás de uma fronteira interna confiável até existir autenticação/autorização próprias.
+- O acesso à API `/v1/payments/**` exige autenticação de serviço via `Authorization: Bearer <token>` (`ServiceAuthenticationFilter`, fail-closed em `prod` quando habilitado). `X-Customer-Id` permanece como identidade do cliente propagada pelo BFF autenticado, não devendo ser exposta diretamente sem essa camada de autenticação.
 
 ## Referências no código
 
