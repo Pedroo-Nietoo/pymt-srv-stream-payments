@@ -38,12 +38,13 @@ public class CancelPaymentService implements CancelPaymentUseCase {
 
         payment.requestCancellation();
         Payment savedPayment = paymentRepositoryPort.save(payment);
+        Payment targetPayment = savedPayment != null ? savedPayment : payment;
         outboxEventPort.saveEvent(EventEnvelope.v1(
                 PaymentCancellationRequestedEvent.EVENT_TYPE,
                 "PAYMENT",
-                savedPayment.getId().toString(),
-                PaymentCancellationRequestedEvent.from(savedPayment)
+                String.valueOf(targetPayment.getId()),
+                PaymentCancellationRequestedEvent.from(targetPayment)
         ));
-        return savedPayment;
+        return targetPayment;
     }
 }

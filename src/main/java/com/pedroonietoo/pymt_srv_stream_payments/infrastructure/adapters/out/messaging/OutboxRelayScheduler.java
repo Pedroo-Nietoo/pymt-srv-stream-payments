@@ -140,10 +140,10 @@ public class OutboxRelayScheduler {
         long publishStartNanos = System.nanoTime();
         try {
             if (hasRequestId) {
-                ProducerRecord<String, String> record = new ProducerRecord<>(
+                ProducerRecord<String, String> producerRecord = new ProducerRecord<>(
                         topic, event.getAggregateId(), event.getPayload());
-                record.headers().add("X-Request-ID", requestId.getBytes(StandardCharsets.UTF_8));
-                kafkaTemplate.send(record).get(kafkaTimeoutSeconds, TimeUnit.SECONDS);
+                producerRecord.headers().add("X-Request-ID", requestId.getBytes(StandardCharsets.UTF_8));
+                kafkaTemplate.send(producerRecord).get(kafkaTimeoutSeconds, TimeUnit.SECONDS);
             } else {
                 kafkaTemplate.send(topic, event.getAggregateId(), event.getPayload())
                         .get(kafkaTimeoutSeconds, TimeUnit.SECONDS);
@@ -158,6 +158,9 @@ public class OutboxRelayScheduler {
                     event.getId(), topic, event.getAggregateId(), event.getEventType());
             return true;
         } catch (Exception exception) {
+            if (exception instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             event.registerFailedAttempt(maxAttempts, exception.toString());
             outboxRepository.save(event);
             outboxMetrics.incrementFailedAttempt();
