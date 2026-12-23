@@ -33,6 +33,33 @@ class OutboxEventJpaEntityTest {
     }
 
     @Test
+    void shouldClaimAndReleaseAnEventAfterPublicationFailure() {
+        OutboxEventJpaEntity event = new OutboxEventJpaEntity(UUID.randomUUID(), "T", "1", "E", "{}");
+        var lease = java.time.Instant.now().plusSeconds(30);
+
+        event.claimUntil(lease);
+        assertEquals(OutboxStatus.PROCESSING, event.getStatus());
+        assertEquals(lease, event.getClaimExpiresAt());
+
+        event.registerFailedAttempt(3, "Kafka unavailable");
+        assertEquals(OutboxStatus.PENDING, event.getStatus());
+        assertNull(event.getClaimExpiresAt());
+        assertEquals("Kafka unavailable", event.getLastError());
+    }
+
+    @Test
+    void shouldKeepFailureHistoryWhenEventIsRedriven() {
+        OutboxEventJpaEntity event = new OutboxEventJpaEntity(UUID.randomUUID(), "T", "1", "E", "{}");
+        event.registerFailedAttempt(1, "permanent broker error");
+        event.redrive();
+
+        assertEquals(OutboxStatus.PENDING, event.getStatus());
+        assertEquals(0, event.getAttempts());
+        assertEquals(1, event.getRedriveCount());
+        assertEquals("permanent broker error", event.getLastError());
+    }
+
+    @Test
     void shouldRegisterFailedAttemptsAndTransitionToFailed() {
         OutboxEventJpaEntity event = new OutboxEventJpaEntity(UUID.randomUUID(), "T", "1", "E", "{}");
 

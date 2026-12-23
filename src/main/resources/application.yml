@@ -2,7 +2,7 @@ spring:
   application:
     name: pymt-srv-stream-payments
   profiles:
-    active: local
+    default: local
   threads:
     virtual:
       enabled: true
@@ -12,6 +12,15 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+logging:
+  structured:
+    format:
+      console: logstash
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 info:
   app:
     name: "pymt-srv-stream-payments"
@@ -22,6 +31,9 @@ info:
     contact: "pedroonietoo@gmail.com"
 
 app:
+  security:
+    service-auth:
+      enabled: ${SERVICE_AUTH_ENABLED:true}
   openapi:
     title: "Payment Stream Service API"
     description: "Event-driven payment processing service built for asynchronous transaction streaming and fault-tolerant financial workflows."

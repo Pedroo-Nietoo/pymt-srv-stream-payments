@@ -1,6 +1,8 @@
 package com.pedroonietoo.pymt_srv_stream_payments.application.ports.out;
 
+import com.pedroonietoo.pymt_srv_stream_payments.application.events.EventEnvelope;
+
 public interface OutboxEventPort {
 
-    void saveEvent(String aggregateType, String aggregateId, String eventType, Object eventPayload);
+    void saveEvent(EventEnvelope<?> event);
 }

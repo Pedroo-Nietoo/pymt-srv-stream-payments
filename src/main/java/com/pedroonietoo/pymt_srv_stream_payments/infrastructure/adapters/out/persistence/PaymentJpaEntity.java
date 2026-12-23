@@ -8,13 +8,17 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "payments")
+@Table(name = "payments", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_payments_customer_idempotency_key", columnNames = {"customer_id", "idempotency_key"})
+})
 public class PaymentJpaEntity {
 
     @Id
@@ -23,7 +27,7 @@ public class PaymentJpaEntity {
     @Column(name = "customer_id", nullable = false, length = 100)
     private String customerId;
 
-    @Column(name = "idempotency_key", nullable = false, unique = true, length = 150)
+    @Column(name = "idempotency_key", nullable = false, length = 150)
     private String idempotencyKey;
 
     @Column(name = "amount", nullable = false, precision = 19, scale = 2)
@@ -49,29 +53,29 @@ public class PaymentJpaEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     protected PaymentJpaEntity() {
     }
 
-    public PaymentJpaEntity(UUID id,
-                            String customerId,
-                            String idempotencyKey,
-                            BigDecimal amount,
-                            String currency,
-                            PaymentMethod method,
-                            PaymentStatus status,
-                            String failureReason,
-                            Instant createdAt,
-                            Instant updatedAt) {
-        this.id = id;
-        this.customerId = customerId;
-        this.idempotencyKey = idempotencyKey;
-        this.amount = amount;
-        this.currency = currency;
-        this.method = method;
-        this.status = status;
-        this.failureReason = failureReason;
-        this.createdAt = createdAt;
-        this.updatedAt = updatedAt;
+    private PaymentJpaEntity(Builder builder) {
+        this.id = builder.id;
+        this.customerId = builder.customerId;
+        this.idempotencyKey = builder.idempotencyKey;
+        this.amount = builder.amount;
+        this.currency = builder.currency;
+        this.method = builder.method;
+        this.status = builder.status;
+        this.failureReason = builder.failureReason;
+        this.createdAt = builder.createdAt;
+        this.updatedAt = builder.updatedAt;
+        this.version = builder.version;
+    }
+
+    public static Builder builder() {
+        return new Builder();
     }
 
     public UUID getId() { return id; }
@@ -84,4 +88,37 @@ public class PaymentJpaEntity {
     public String getFailureReason() { return failureReason; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public Long getVersion() { return version; }
+
+    public static final class Builder {
+        private UUID id;
+        private String customerId;
+        private String idempotencyKey;
+        private BigDecimal amount;
+        private String currency;
+        private PaymentMethod method;
+        private PaymentStatus status;
+        private String failureReason;
+        private Instant createdAt;
+        private Instant updatedAt;
+        private Long version;
+
+        private Builder() { }
+
+        public Builder id(UUID id) { this.id = id; return this; }
+        public Builder customerId(String customerId) { this.customerId = customerId; return this; }
+        public Builder idempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; return this; }
+        public Builder amount(BigDecimal amount) { this.amount = amount; return this; }
+        public Builder currency(String currency) { this.currency = currency; return this; }
+        public Builder method(PaymentMethod method) { this.method = method; return this; }
+        public Builder status(PaymentStatus status) { this.status = status; return this; }
+        public Builder failureReason(String failureReason) { this.failureReason = failureReason; return this; }
+        public Builder createdAt(Instant createdAt) { this.createdAt = createdAt; return this; }
+        public Builder updatedAt(Instant updatedAt) { this.updatedAt = updatedAt; return this; }
+        public Builder version(Long version) { this.version = version; return this; }
+
+        public PaymentJpaEntity build() {
+            return new PaymentJpaEntity(this);
+        }
+    }
 }

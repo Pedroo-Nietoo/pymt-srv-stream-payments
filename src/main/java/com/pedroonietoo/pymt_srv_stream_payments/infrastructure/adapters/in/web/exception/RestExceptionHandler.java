@@ -1,10 +1,13 @@
 package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web.exception;
 
+import com.pedroonietoo.pymt_srv_stream_payments.domain.exceptions.IdempotencyConflictException;
 import com.pedroonietoo.pymt_srv_stream_payments.domain.exceptions.PaymentNotFoundException;
+import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.messaging.OutboxEventNotFoundException;
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web.exception.response.ApiErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
@@ -21,6 +24,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import jakarta.validation.ConstraintViolationException;
 
 import java.util.Set;
 
@@ -142,6 +146,13 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return buildResponseEntity(apiError, ex);
     }
 
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Object> handleOptimisticLocking(OptimisticLockingFailureException ex) {
+        var apiError = new ApiErrorResponse(CONFLICT, "Payment was changed by another request", ex);
+        apiError.addSubError("CONCURRENT_MODIFICATION", "Reload the payment and retry the operation");
+        return buildResponseEntity(apiError, ex);
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Object> handleMethodArgumentTypeMismatch(MethodArgumentTypeMismatchException ex) {
         String requiredType = ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown";
@@ -166,6 +177,27 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return buildResponseEntity(apiError, ex);
     }
 
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<Object> handleIdempotencyConflict(IdempotencyConflictException ex) {
+        var apiError = new ApiErrorResponse(CONFLICT, ex.getMessage(), ex);
+        apiError.addSubError("IDEMPOTENCY_CONFLICT", ex.getMessage());
+        return buildResponseEntity(apiError, ex);
+    }
+
+    @ExceptionHandler(OutboxEventNotFoundException.class)
+    public ResponseEntity<Object> handleOutboxEventNotFound(OutboxEventNotFoundException ex) {
+        var apiError = new ApiErrorResponse(NOT_FOUND, ex.getMessage(), ex);
+        apiError.addSubError("OUTBOX_EVENT_NOT_FOUND", "The requested outbox event does not exist");
+        return buildResponseEntity(apiError, ex);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Object> handleConstraintViolation(ConstraintViolationException ex) {
+        var apiError = new ApiErrorResponse(BAD_REQUEST, "Invalid request header", ex);
+        apiError.addSubError("INVALID_HEADER", "Required headers must be non-blank and within the supported length");
+        return buildResponseEntity(apiError, ex);
+    }
+
     @ExceptionHandler(io.github.resilience4j.ratelimiter.RequestNotPermitted.class)
     public ResponseEntity<Object> handleRateLimit(io.github.resilience4j.ratelimiter.RequestNotPermitted ex) {
         var apiError = new ApiErrorResponse(
@@ -178,8 +210,13 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private ResponseEntity<Object> buildResponseEntity(ApiErrorResponse apiError, Exception ex) {
-        TECHNICAL_LOGGER.error("Exception handled [Status: {} | ErrorCode: {} | Message: {}]",
-                apiError.getStatus(), apiError.getErrorCode(), apiError.getMessage(), ex);
+        if (apiError.getStatus().is5xxServerError()) {
+            TECHNICAL_LOGGER.error("Exception handled [Status: {} | ErrorCode: {} | Message: {}]",
+                    apiError.getStatus(), apiError.getErrorCode(), apiError.getMessage(), ex);
+        } else {
+            TECHNICAL_LOGGER.warn("Client error handled [Status: {} | ErrorCode: {} | Message: {}]",
+                    apiError.getStatus(), apiError.getErrorCode(), apiError.getMessage());
+        }
         return new ResponseEntity<>(apiError, apiError.getStatus());
     }
 }

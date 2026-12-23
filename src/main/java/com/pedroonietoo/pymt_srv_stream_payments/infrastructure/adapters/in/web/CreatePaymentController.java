@@ -7,9 +7,11 @@ import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web.
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web.dto.CreatePaymentRequest;
 import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.in.web.dto.PaymentResponse;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/payments")
+@Validated
 public class CreatePaymentController implements CreatePaymentDoc {
 
     private final CreatePaymentUseCase createPaymentUseCase;
@@ -32,7 +35,7 @@ public class CreatePaymentController implements CreatePaymentDoc {
     public ResponseEntity<PaymentResponse> create(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @RequestHeader("X-Customer-Id") String customerId,
-            @Valid @RequestBody CreatePaymentRequest request
+            @RequestBody CreatePaymentRequest request
     ) {
         var input = new CreatePaymentInput(
                 customerId,
@@ -43,6 +46,11 @@ public class CreatePaymentController implements CreatePaymentDoc {
         );
 
         Payment payment = createPaymentUseCase.execute(input);
-        return ResponseEntity.status(HttpStatus.CREATED).body(PaymentResponse.fromDomain(payment));
+        var location = UriComponentsBuilder.fromPath("/v1/payments/{id}")
+                .buildAndExpand(payment.getId())
+                .toUri();
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .header(HttpHeaders.LOCATION, location.toString())
+                .body(PaymentResponse.fromDomain(payment));
     }
 }

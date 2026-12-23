@@ -9,6 +9,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 
 import java.util.UUID;
@@ -27,6 +29,11 @@ public interface GetPaymentDoc {
                     content = @Content(schema = @Schema(implementation = PaymentResponse.class))
             ),
             @ApiResponse(
+                    responseCode = "401",
+                    description = "Token de autenticação de serviço ausente ou inválido",
+                    content = @Content
+            ),
+            @ApiResponse(
                     responseCode = "404",
                     description = "Pagamento não encontrado",
                     content = @Content
@@ -40,6 +47,8 @@ public interface GetPaymentDoc {
                     description = "ID (UUID) do pagamento",
                     example = "b7a2e2f4-7e82-4217-91f9-9eb10c9c223a"
             )
-            UUID id
+            UUID id,
+            @Parameter(in = ParameterIn.HEADER, name = "X-Customer-Id", required = true)
+            @NotBlank @Size(max = 100) String customerId
     );
 }

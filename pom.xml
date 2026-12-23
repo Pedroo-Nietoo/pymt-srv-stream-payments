@@ -11,9 +11,9 @@
 	<groupId>com.pedroonietoo</groupId>
 	<artifactId>pymt-srv-stream-payments</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
+	<name>pymt-srv-stream-payments</name>
+	<description>Event-driven payment intent service with transactional outbox, Kafka and idempotent result consumption.</description>
+	<url>https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments</url>
 	<licenses>
 		<license/>
 	</licenses>
@@ -29,7 +29,22 @@
 	<properties>
 		<java.version>21</java.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
+		<tomcat.version>11.0.29</tomcat.version>
 	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>at.yawk.lz4</groupId>
+				<artifactId>lz4-java</artifactId>
+				<version>1.11.4</version>
+			</dependency>
+			<dependency>
+				<groupId>org.xerial.snappy</groupId>
+				<artifactId>snappy-java</artifactId>
+				<version>1.1.10.9</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -171,6 +186,27 @@
 						<goals>
 							<goal>report</goal>
 						</goals>
+					</execution>
+					<execution>
+						<id>jacoco-check</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>check</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.90</minimum>
+										</limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>

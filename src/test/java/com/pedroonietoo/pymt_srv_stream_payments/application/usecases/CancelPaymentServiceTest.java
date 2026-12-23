@@ -1,23 +1,27 @@
 package com.pedroonietoo.pymt_srv_stream_payments.application.usecases;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pedroonietoo.pymt_srv_stream_payments.application.events.EventEnvelope;
+import com.pedroonietoo.pymt_srv_stream_payments.application.ports.out.OutboxEventPort;
 import com.pedroonietoo.pymt_srv_stream_payments.application.ports.out.PaymentRepositoryPort;
 import com.pedroonietoo.pymt_srv_stream_payments.domain.exceptions.PaymentNotFoundException;
+import com.pedroonietoo.pymt_srv_stream_payments.domain.models.Money;
 import com.pedroonietoo.pymt_srv_stream_payments.domain.models.Payment;
-import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.OutboxEventJpaEntity;
-import com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.persistence.outbox.SpringDataOutboxRepository;
+import com.pedroonietoo.pymt_srv_stream_payments.domain.models.PaymentMethod;
+import com.pedroonietoo.pymt_srv_stream_payments.domain.models.PaymentStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,45 +32,47 @@ class CancelPaymentServiceTest {
     private PaymentRepositoryPort paymentRepositoryPort;
 
     @Mock
-    private SpringDataOutboxRepository outboxRepository;
-
-    @Mock
-    private ObjectMapper objectMapper;
+    private OutboxEventPort outboxEventPort;
 
     @InjectMocks
     private CancelPaymentService cancelPaymentService;
 
     @Test
-    void shouldCancelPaymentAndSaveOutboxEvent() throws Exception {
+    void shouldRecordCancellationRequestAndPublishCommandAtomically() {
         UUID paymentId = UUID.randomUUID();
-        Payment payment = org.mockito.Mockito.mock(Payment.class);
-        when(payment.getId()).thenReturn(paymentId);
-        when(paymentRepositoryPort.findById(paymentId)).thenReturn(Optional.of(payment));
-        when(objectMapper.writeValueAsString(payment)).thenReturn("{\"id\":\"" + paymentId + "\"}");
-        cancelPaymentService.execute(paymentId);
+        Payment payment = Payment.create(
+                "cust-1", "key", Money.of(new BigDecimal("10"), "BRL"), PaymentMethod.PIX
+        );
+        when(paymentRepositoryPort.findByIdAndCustomerId(paymentId, "cust-1")).thenReturn(Optional.of(payment));
+        when(paymentRepositoryPort.save(payment)).thenReturn(payment);
 
-        verify(payment).cancel();
+        Payment result = cancelPaymentService.execute(paymentId, "cust-1");
+
+        assertEquals(PaymentStatus.CANCELLATION_REQUESTED, result.getStatus());
         verify(paymentRepositoryPort).save(payment);
-        verify(outboxRepository).save(any(OutboxEventJpaEntity.class));
+        verify(outboxEventPort).saveEvent(any(EventEnvelope.class));
     }
 
     @Test
-    void shouldThrowExceptionIfPaymentNotFound() {
+    void shouldNotPublishDuplicateCancellationCommand() {
         UUID paymentId = UUID.randomUUID();
-        when(paymentRepositoryPort.findById(paymentId)).thenReturn(Optional.empty());
+        Payment payment = Payment.create(
+                "cust-1", "key", Money.of(new BigDecimal("10"), "BRL"), PaymentMethod.PIX
+        );
+        payment.requestCancellation();
+        when(paymentRepositoryPort.findByIdAndCustomerId(paymentId, "cust-1")).thenReturn(Optional.of(payment));
 
-        assertThrows(PaymentNotFoundException.class, () -> cancelPaymentService.execute(paymentId));
+        cancelPaymentService.execute(paymentId, "cust-1");
+
+        verify(paymentRepositoryPort, never()).save(any());
+        verify(outboxEventPort, never()).saveEvent(any());
     }
 
     @Test
-    void shouldThrowRuntimeExceptionWhenSerializationFails() throws Exception {
+    void shouldThrowWhenPaymentDoesNotBelongToCustomerOrDoesNotExist() {
         UUID paymentId = UUID.randomUUID();
-        Payment payment = org.mockito.Mockito.mock(Payment.class);
-        when(paymentRepositoryPort.findById(paymentId)).thenReturn(Optional.of(payment));
-        when(objectMapper.writeValueAsString(payment))
-                .thenThrow(org.mockito.Mockito.mock(com.fasterxml.jackson.core.JsonProcessingException.class));
+        when(paymentRepositoryPort.findByIdAndCustomerId(paymentId, "cust-1")).thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> cancelPaymentService.execute(paymentId));
-        assertEquals("Error serializing cancelled payment event", exception.getMessage());
+        assertThrows(PaymentNotFoundException.class, () -> cancelPaymentService.execute(paymentId, "cust-1"));
     }
 }

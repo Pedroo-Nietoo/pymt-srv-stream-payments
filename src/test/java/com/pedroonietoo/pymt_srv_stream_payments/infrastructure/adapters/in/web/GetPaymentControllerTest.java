@@ -45,9 +45,9 @@ class GetPaymentControllerTest {
     void shouldReturn200WhenPaymentExists() throws Exception {
         UUID id = UUID.randomUUID();
         Payment mockPayment = Payment.create("cust-123", "idemp-key", Money.of(new BigDecimal("150.00"), "BRL"), PaymentMethod.PIX);
-        when(getPaymentUseCase.execute(id)).thenReturn(mockPayment);
+        when(getPaymentUseCase.execute(id, "cust-123")).thenReturn(mockPayment);
 
-        mockMvc.perform(get("/payments/{id}", id))
+        mockMvc.perform(get("/payments/{id}", id).header("X-Customer-Id", "cust-123"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customerId").value("cust-123"));
     }
@@ -55,9 +55,9 @@ class GetPaymentControllerTest {
     @Test
     void shouldReturn404WhenPaymentNotFound() throws Exception {
         UUID id = UUID.randomUUID();
-        when(getPaymentUseCase.execute(id)).thenThrow(new PaymentNotFoundException(id));
+        when(getPaymentUseCase.execute(id, "cust-123")).thenThrow(new PaymentNotFoundException(id));
 
-        mockMvc.perform(get("/payments/{id}", id))
+        mockMvc.perform(get("/payments/{id}", id).header("X-Customer-Id", "cust-123"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.apiError.errorCode").value(404));
     }

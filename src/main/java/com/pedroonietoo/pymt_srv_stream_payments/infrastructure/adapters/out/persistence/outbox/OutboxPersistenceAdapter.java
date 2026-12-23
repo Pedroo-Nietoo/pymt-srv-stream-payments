@@ -2,10 +2,10 @@ package com.pedroonietoo.pymt_srv_stream_payments.infrastructure.adapters.out.pe
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pedroonietoo.pymt_srv_stream_payments.application.events.EventEnvelope;
 import com.pedroonietoo.pymt_srv_stream_payments.application.ports.out.OutboxEventPort;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
-
-import java.util.UUID;
 
 @Component
 public class OutboxPersistenceAdapter implements OutboxEventPort {
@@ -22,16 +22,20 @@ public class OutboxPersistenceAdapter implements OutboxEventPort {
     }
 
     @Override
-    public void saveEvent(String aggregateType, String aggregateId, String eventType, Object eventPayload) {
-        String jsonPayload = serializePayload(eventPayload);
+    public void saveEvent(EventEnvelope<?> event) {
+        String jsonPayload = serializePayload(event);
 
         var entity = new OutboxEventJpaEntity(
-                UUID.randomUUID(),
-                aggregateType,
-                aggregateId,
-                eventType,
+                event.eventId(),
+                event.aggregateType(),
+                event.aggregateId(),
+                event.eventType(),
                 jsonPayload
         );
+        String requestId = MDC.get("requestId");
+        if (requestId != null && !requestId.isBlank()) {
+            entity.setRequestId(requestId);
+        }
 
         outboxRepository.save(entity);
     }

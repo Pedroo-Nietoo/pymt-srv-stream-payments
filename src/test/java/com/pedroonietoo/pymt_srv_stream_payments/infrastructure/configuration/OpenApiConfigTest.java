@@ -8,6 +8,7 @@ import org.mockito.Mockito;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -45,5 +46,7 @@ class OpenApiConfigTest {
         assertEquals(1, openAPI.getServers().size());
         assertEquals("http://localhost:8080", openAPI.getServers().get(0).getUrl());
         assertEquals("Local Environment", openAPI.getServers().get(0).getDescription());
+        assertNotNull(openAPI.getComponents().getSecuritySchemes().get("bearerAuth"));
+        assertFalse(openAPI.getSecurity().isEmpty());
     }
 }

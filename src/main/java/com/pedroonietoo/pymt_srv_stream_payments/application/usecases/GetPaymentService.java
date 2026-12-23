@@ -20,8 +20,8 @@ public class GetPaymentService implements GetPaymentUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public Payment execute(UUID paymentId) {
-        return paymentRepositoryPort.findById(paymentId)
+    public Payment execute(UUID paymentId, String customerId) {
+        return paymentRepositoryPort.findByIdAndCustomerId(paymentId, customerId)
                 .orElseThrow(() -> new PaymentNotFoundException(paymentId));
     }
 }
