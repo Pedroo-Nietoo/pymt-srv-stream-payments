@@ -13,7 +13,7 @@ FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
-RUN addgroup -S spring && adduser -S spring -G spring
+RUN apk upgrade --no-cache && addgroup -S spring && adduser -S spring -G spring
 USER spring:spring
 
 COPY --from=builder /build/target/*.jar app.jar
