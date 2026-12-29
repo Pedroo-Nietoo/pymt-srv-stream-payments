@@ -27,15 +27,15 @@ Serviço de intenções de pagamento com arquitetura hexagonal, API assíncrona,
 
 ## Documentação técnica
 
-Os guias detalhados estão em [`docs/`](docs/README.md):
+Toda a documentação técnica, diagramas e runbooks está centralizada na **[Wiki do repositório](https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments/wiki)**:
 
-- [Arquitetura e responsabilidades](docs/arquitetura.md)
-- [Fluxos de pagamento e eventos](docs/fluxos.md)
-- [Confiabilidade: outbox, inbox, locks e retries](docs/confiabilidade.md)
-- [Operação, métricas e recuperação](docs/operacao.md)
-- [SLOs, alertas e retenção](docs/slos-e-retencao.md)
-- [Runbooks operacionais](docs/runbooks.md)
-- [Testes e performance](docs/testes-e-performance.md)
+- [Arquitetura e responsabilidades](https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments/wiki/Arquitetura)
+- [Fluxos de pagamento e eventos](https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments/wiki/Fluxos-de-Pagamento-e-Eventos)
+- [Confiabilidade: outbox, inbox, locks e retries](https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments/wiki/Confiabilidade)
+- [Operação, métricas e recuperação](https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments/wiki/Operacao-e-Metricas)
+- [SLOs, alertas e retenção](https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments/wiki/SLOs-e-Retencao)
+- [Runbooks operacionais](https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments/wiki/Runbooks-Operacionais)
+- [Testes e performance](https://github.com/Pedroo-Nietoo/pymt-srv-stream-payments/wiki/Testes-e-Performance)
 
 ## Fluxo e limites de responsabilidade
 
