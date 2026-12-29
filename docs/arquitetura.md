@@ -27,29 +27,29 @@ O código segue arquitetura hexagonal: adaptadores de entrada chamam casos de us
 
 ```mermaid
 flowchart TB
-    subgraph Inbound[Adaptadores de entrada]
-        AuthFilter[ServiceAuthenticationFilter<br/>Bearer token]
-        REST[Controllers REST]
-        KafkaConsumer[Kafka result consumer]
-        Ops[Outbox redrive controller]
+    subgraph Inbound["Adaptadores de entrada"]
+        AuthFilter["ServiceAuthFilter<br/>Bearer token"]
+        REST["Controllers REST"]
+        KafkaConsumer["Kafka result<br/>consumer"]
+        Ops["Outbox redrive<br/>controller"]
     end
 
-    subgraph App[Aplicação]
-        UseCases[Use cases]
-        PortsIn[Input ports]
-        PortsOut[Output ports]
+    subgraph App["Aplicação"]
+        UseCases["Use cases"]
+        PortsIn["Input ports"]
+        PortsOut["Output ports"]
     end
 
-    Domain[Domínio<br/>Payment, Money, status e eventos]
-    subgraph Outbound[Adaptadores de saída]
-        Persistence[JPA / PostgreSQL]
-        Relay[Outbox relay / Kafka producer]
+    Domain["Domínio<br/>Payment, Money,<br/>status e eventos"]
+    subgraph Outbound["Adaptadores de saída"]
+        Persistence["JPA / PostgreSQL"]
+        Relay["Outbox relay<br/>Kafka producer"]
     end
 
     AuthFilter --> REST
     REST --> PortsIn
     KafkaConsumer --> PortsIn
-    Ops --> RedriveSvc[Outbox redrive service]
+    Ops --> RedriveSvc["Outbox redrive<br/>service"]
     RedriveSvc --> DB
     PortsIn --> UseCases
     UseCases --> Domain
